@@ -1,0 +1,19 @@
+{
+  "timestamp": "2025-10-06T20:12:50.406Z",
+  "file": "./src/api/generated/api.ts",
+  "checks": {
+    "eslint": {
+      "success": true,
+      "output": "ESLint check skipped"
+    },
+    "typescript": {
+      "success": true,
+      "output": ""
+    },
+    "codeQuality": {
+      "success": true,
+      "issues": []
+    }
+  },
+  "overall": true
+}
