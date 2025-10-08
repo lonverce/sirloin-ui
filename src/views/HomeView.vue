@@ -1,63 +1,150 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, h } from 'vue'
+import { apiClient } from '@/api'
+import type { SirloinArrangementListDto } from '@/api/generated/userApi'
+import { useDrawerStore } from '@/stores/drawer'
+import ArrangementDetail from '@/components/ArrangementDetail.vue'
 
-const message = ref('欢迎使用 Sirloin UI with Vuetify！')
+const drawerStore = useDrawerStore()
+const arrangements = ref<SirloinArrangementListDto[]>([]) // 这里可以替换为实际的班表数据
+const page = ref(1)
+const itemsPerPage = ref(5)
+type Header = {
+  title: string
+  key: string
+  align?: 'start' | 'end' | 'center'
+  sortable: boolean
+  width?: string
+  minWidth?: string,
+  fixed?: boolean
+}
 
+const headers = ref<Header[]>([
+  { title: '我的门店', key: 'store', align: 'start', sortable: false, width: '400px', minWidth: '200px'},
+  { title: '配置创建时间', key: 'creationTime', align: 'start', sortable: false, width: '250px', minWidth: '170px' },
+  {
+    title: '配置最后更新',
+    key: 'lastModificationTime',
+    align: 'start',
+    sortable: false,
+    width: '250px',
+    minWidth: '170px'
+  },
+  { title: '操作', key: 'actions', align: 'start', minWidth: '150px', sortable: false},
+])
+
+const loading = ref(true)
+const totalItems = ref(0)
+
+async function loadItems({
+  page,
+  itemsPerPage,
+}: {
+  page: number
+  itemsPerPage: number
+  sortBy?: string
+}) {
+  loading.value = true
+
+  const pageResult = await apiClient.userApi.getArrangements({
+    SkipCount: (page - 1) * itemsPerPage,
+    MaxResultCount: itemsPerPage,
+  })
+
+  arrangements.value = pageResult.items!
+  totalItems.value = pageResult.totalCount!
+  loading.value = false
+}
+
+async function reloadArrangements() {
+  await apiClient.userApi.addArrangementsReload()
+  page.value = 1
+}
+
+function editArrangement(id: string) {
+  drawerStore.open(h(ArrangementDetail, { arrangementId: id, onClose: (success: boolean) => {
+    if(success) {
+      console.log('成功保存')
+    }
+    else {
+      console.log('取消保存')
+    }
+  } }))
+}
+
+async function deleteArrangement(id: string) {
+  await apiClient.userApi.deleteArrangementsById(id)
+}
 </script>
 
 <template>
-  <div class="home-container">
-    <!-- 欢迎卡片 -->
-    <v-card class="mb-6 welcome-banner" elevation="4">
-      <v-card-title class="text-h3 text-center py-8">
-        <v-icon left size="48" color="primary" class="mr-4">mdi-rocket-launch</v-icon>
-        {{ message }}
-      </v-card-title>
-      <v-card-text class="text-center pb-8">
-        <p class="text-h5 mb-6 text-medium-emphasis">这是一个基于 Vue 3 + Vuetify 的现代化前端项目</p>
-        <p class="text-h6 text-medium-emphasis">现在你可以使用所有 Vuetify 组件来构建漂亮的用户界面</p>
-        <v-btn color="primary" size="large" class="mt-6 text-none" elevation="2" prepend-icon="mdi-play-circle">
-          开始体验
-        </v-btn>
-      </v-card-text>
-    </v-card>
-  </div>
+  <v-layout>
+    <v-main>
+      <v-data-table-server
+        v-model:items-per-page="itemsPerPage"
+        :headers="headers"
+        :page="page"
+        :items="arrangements"
+        :items-length="totalItems"
+        :hide-default-footer="arrangements.length < 5"
+        :loading="loading"
+        item-value="id"
+        @update:options="loadItems"
+      >
+        <template v-slot:top>
+          <v-toolbar flat>
+            <v-toolbar-title>
+              <v-icon
+                color="medium-emphasis"
+                icon="mdi-book-multiple"
+                size="x-small"
+                start
+              ></v-icon>
+              班表配置
+            </v-toolbar-title>
+
+            <v-btn
+              class="me-2"
+              prepend-icon="mdi-plus"
+              rounded="lg"
+              text="拉取门店配置"
+              @click="reloadArrangements"
+            ></v-btn>
+          </v-toolbar>
+        </template>
+        <template v-slot:item="{ item }">
+          <tr>
+            <td class="text-start text-truncated">
+              {{ item.brand }}-{{ item.storeName }}
+            </td>
+
+            <td class="text-start">{{ new Date(item.creationTime).toLocaleString() }}</td>
+            <td class="text-start" v-if="item.lastModificationTime">
+              {{ new Date(item.lastModificationTime).toLocaleString() }}
+            </td>
+            <td class="text-start" v-else>--</td>
+            <td class="text-start">
+              <div class="d-flex ga-4 align-center">
+                <a class="cursor-pointer" @click="editArrangement(item.id!)">编辑</a>
+                <a v-if="!item.disabled" class="cursor-pointer" @click="deleteArrangement(item.id!)">删除</a>
+              </div>
+            </td>
+          </tr>
+        </template>
+        <template v-slot:no-data>
+          <v-alert type="warning" variant="outlined" class="ma-4">
+            当前没有任何班表配置。请点击上方的“拉取门店配置”按钮以获取最新的门店班表配置。
+          </v-alert>
+        </template>
+      </v-data-table-server>
+    </v-main>
+  </v-layout>
 </template>
 
 <style scoped>
 .home-container {
   width: 100%;
   max-width: none;
-}
-
-.welcome-banner {
-  background: linear-gradient(135deg, rgba(25, 118, 210, 0.1) 0%, rgba(156, 39, 176, 0.1) 100%);
-  border: 1px solid rgba(25, 118, 210, 0.2);
-}
-
-.api-result {
-  background-color: #f5f5f5;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-  padding: 16px;
-  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
-  font-size: 14px;
-  line-height: 1.4;
-  max-height: 300px;
-  overflow-y: auto;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.v-theme--dark .api-result {
-  background-color: #2d2d2d;
-  border-color: #555;
-  color: #fff;
-}
-
-.v-theme--dark .welcome-banner {
-  background: linear-gradient(135deg, rgba(25, 118, 210, 0.2) 0%, rgba(156, 39, 176, 0.2) 100%);
-  border-color: rgba(25, 118, 210, 0.3);
 }
 
 /* 桌面端优化 */
@@ -70,20 +157,5 @@ const message = ref('欢迎使用 Sirloin UI with Vuetify！')
     max-width: 800px;
     margin: 0 auto;
   }
-}
-
-/* 悬停效果 */
-.v-card {
-  transition: all 0.3s ease;
-}
-
-.v-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12) !important;
-}
-
-.welcome-banner:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.15) !important;
 }
 </style>

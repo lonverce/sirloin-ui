@@ -1,17 +1,28 @@
-import { Api } from './generated/api'
-import { apiClient as httpClient } from './config'
+import { UserApi } from './generated/userApi'
 import type { AxiosRequestConfig } from 'axios'
+
+export class BusinessError extends Error {
+  code: string
+  errorMessage: string
+
+  constructor(code: string, errorMessage: string) {
+    super(errorMessage || code || 'Business Error')
+    this.code = code
+    this.errorMessage = errorMessage
+    Object.setPrototypeOf(this, BusinessError.prototype)
+  }
+}
 
 /**
  * API 客户端实例
  * 整合生成的 API 类与项目的 HTTP 配置
  */
-export class ApiClient extends Api<string> {
+export class ApiClient extends UserApi<string> {
   constructor() {
     super({
       // 使用项目的 axios 实例配置
-      baseURL: httpClient.defaults.baseURL,
-      timeout: httpClient.defaults.timeout,
+      baseURL: import.meta.env.VITE_API_BASE_URL,
+      timeout: 10000,
       // 安全工作器 - 自动添加认证信息
       securityWorker: (token: string | null): AxiosRequestConfig => {
         if (token) {
@@ -27,11 +38,55 @@ export class ApiClient extends Api<string> {
       secure: true,
       // 默认响应格式
       format: 'json',
+
     })
 
     // 设置初始安全数据（从 localStorage 获取 token）
     const token = localStorage.getItem('auth_token')
     this.setSecurityData(token)
+
+    this.instance.interceptors.response.use(
+        (response) => {
+          return response
+        },
+        (error) => {
+          console.error(
+            'Response Error:',
+            error.response?.status,
+            error.response?.data || error.message,
+          )
+
+          const response = error.response
+
+          if (!response) {
+            // 网络错误或请求未发出
+            return Promise.reject(new Error('Network Error or No Response'))
+          }
+
+          // 处理通用错误
+          if (response.status === 401) {
+            // 未授权，可以在这里处理登录跳转
+            localStorage.removeItem('auth_token')
+            // router.push('/login')
+            return Promise.reject(error)
+          }
+
+          if (response.headers['_abperrorformat'] === 'true') {
+            const errorData = response.data.error
+
+            console.error('GOT ABP Error', errorData)
+
+            // 处理 ABP 错误格式
+            if(errorData){
+              const code = errorData.code
+              const message = errorData.message
+              return Promise.reject(new BusinessError(code, message))
+            }
+          }
+
+          return Promise.reject(error)
+        },
+      ) // use
   }
 
   /**
@@ -64,9 +119,3 @@ export class ApiClient extends Api<string> {
 
 // 导出单例实例
 export const sirloinApiClient = new ApiClient()
-
-// 导出 API 实例的 userApi 对象，方便直接调用
-export const api = sirloinApiClient.userApi
-
-// 导出所有生成的类型
-export * from './generated/api'

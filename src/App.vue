@@ -3,9 +3,11 @@ import { RouterView } from 'vue-router'
 import { ref, computed, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useRouter } from 'vue-router'
+import { useDrawerStore } from './stores/drawer'
 
 const authStore = useAuthStore()
 const router = useRouter()
+const drawerStore = useDrawerStore()
 
 // 导航菜单
 const navigation = ref([
@@ -44,11 +46,14 @@ onMounted(() => {
 
 <template>
   <v-app>
+    <v-navigation-drawer v-model="drawerStore.isOpen" temporary location="right" width="600" :elevation="1" persistent>
+      <component :is="drawerStore.content" @close="drawerStore.close" />
+    </v-navigation-drawer>
     <!-- 顶部导航栏（仅在登录后显示） -->
-    <v-app-bar v-if="isAuthenticated" color="primary" dark app elevation="2" height="64">
+    <v-app-bar v-if="isAuthenticated" color="primary" dark app elevation="1" height="64">
       <v-app-bar-title class="text-h5 font-weight-bold ml-2">
         <v-icon left class="mr-3" size="32">mdi-vuetify</v-icon>
-        Sirloin 系统
+        排班助手
       </v-app-bar-title>
 
       <v-spacer></v-spacer>
@@ -64,18 +69,15 @@ onMounted(() => {
       <!-- 用户菜单 -->
       <v-menu v-model="userMenuOpen" offset-y min-width="200">
         <template v-slot:activator="{ props }">
-          <v-btn icon v-bind="props" class="ml-4" size="large">
-            <v-avatar size="36" color="secondary">
-              <v-icon color="white">mdi-account</v-icon>
-            </v-avatar>
-          </v-btn>
+          <v-chip v-bind="props" class="mr-4 ml-4" variant="text" prepend-icon="mdi-account">
+            {{ userDisplayName }}
+          </v-chip>
         </template>
 
         <v-list>
           <v-list-item class="py-3">
             <v-list-item-title class="font-weight-medium">
-              <v-icon left class="mr-2" color="primary">mdi-account-circle</v-icon>
-              {{ userDisplayName }}
+              员工账号：{{ currentUser?.staffAccount }}
             </v-list-item-title>
           </v-list-item>
 

@@ -14,11 +14,7 @@
     "type-check": "vue-tsc --build",
     "lint": "eslint . --fix",
     "format": "prettier --write src/",
-    "api:generate": "swagger-typescript-api generate -p ./swagger.json -o ./src/api/generated -n api.ts --axios --route-types --responses --union-enums --extract-request-body --extract-response-body --extract-response-error --add-readonly --sort-types --sort-routes --clean-output && node scripts/post-generate.cjs && node scripts/validate-api.cjs",
-    "api:generate-from-url": "swagger-typescript-api generate -p http://localhost:44370/swagger/user-api/swagger.json -o ./src/api/generated -n api.ts --axios --route-types --responses --union-enums --extract-request-body --extract-response-body --extract-response-error --add-readonly --sort-types --sort-routes --clean-output && node scripts/post-generate.cjs && node scripts/validate-api.cjs",
-    "api:post-process": "node scripts/post-generate.cjs",
-    "api:validate": "node scripts/validate-api.cjs",
-    "api:clean": "rm -rf ./src/api/generated"
+    "api:generate": "node scripts/generate-api.ts"
   },
   "dependencies": {
     "@mdi/font": "^7.4.47",

@@ -17,9 +17,8 @@
 
           <v-card-text class="pa-8">
             <!-- 错误提示 -->
-            <v-alert v-if="authStore.error" type="error" variant="tonal" class="mb-6" closable
-              @click:close="authStore.clearError">
-              {{ authStore.error }}
+            <v-alert v-if="errorMessage" type="error" variant="tonal" class="mb-6" closable>
+              {{ errorMessage }}
             </v-alert>
 
             <!-- 第一步：输入邮箱 -->
@@ -43,7 +42,7 @@
               <div class="verification-info mb-6">
                 <v-alert type="info" variant="tonal" icon="mdi-email-check" class="mb-4">
                   <div>
-                    <strong>验证码已发送至：</strong>{{ verifyingSession?.emailAddress }}
+                    <strong>验证码已发送至：</strong>{{ emailAddress }}
                   </div>
                   <div class="text-body-2 mt-1">
                     请查收邮件并在下方输入6位验证码
@@ -66,7 +65,7 @@
                   </v-col>
                   <v-col cols="7">
                     <v-btn type="submit" color="primary" size="x-large" block :loading="authStore.isLoading"
-                      :disabled="!verifyCode || verifyCode.length < 4" class="text-none font-weight-medium"
+                      :disabled="!verifyCodeRules.every(r => r(verifyCode) === true)" class="text-none font-weight-medium"
                       elevation="2">
                       <v-icon left>mdi-check</v-icon>
                       验证登录
@@ -78,7 +77,7 @@
               <!-- 重新发送验证码 -->
               <div class="text-center">
                 <v-btn variant="text" color="primary" size="default" :disabled="authStore.isLoading || countdown > 0"
-                  @click="handleResendCode" class="text-none">
+                  @click="handleSendCode" class="text-none">
                   <v-icon left size="small">mdi-refresh</v-icon>
                   {{ countdown > 0 ? `${countdown}s 后可重新发送` : '重新发送验证码' }}
                 </v-btn>
@@ -113,6 +112,8 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { BusinessError } from '@/api/apiClient'
+import type { SirloinSessionVerifyFailedResult } from '@/api/generated/userApi'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -121,6 +122,7 @@ const authStore = useAuthStore()
 const emailAddress = ref('')
 const verifyCode = ref('')
 const countdown = ref(0)
+const errorMessage = ref('')
 
 // 表单引用
 const emailForm = ref()
@@ -139,7 +141,7 @@ const emailRules = [
 // 验证码验证规则
 const verifyCodeRules = [
   (v: string) => !!v || '请输入验证码',
-  (v: string) => v.length >= 4 || '验证码至少4位',
+  (v: string) => !!v.match(/\d{6}/) || '验证码为6位数字',
 ]
 
 // 邮箱格式验证
@@ -188,12 +190,22 @@ const handleSendCode = async () => {
   const { valid } = await emailForm.value.validate()
   if (!valid) return
 
+  errorMessage.value = ''
   try {
     await authStore.createSession(emailAddress.value)
-    startCountdown()
   } catch (error) {
-    console.error('发送验证码失败:', error)
+    if(error instanceof BusinessError){
+      errorMessage.value = error.errorMessage
+    }
+    else if(error instanceof Error){
+      errorMessage.value = error.message
+    }
+    else{
+      errorMessage.value = '请求异常'
+    }
   }
+
+  startCountdown()
 }
 
 // 验证验证码
@@ -203,15 +215,35 @@ const handleVerifyCode = async () => {
   const { valid } = await verifyForm.value.validate()
   if (!valid) return
 
+  errorMessage.value = ''
   try {
     const result = await authStore.verifySession(verifyCode.value)
-    if (result.success) {
+    if (result.success == 'true') {
       // 登录成功，跳转到首页
       router.push('/')
     }
+    else if(result.success == 'false'){
+      const failedResult = result as SirloinSessionVerifyFailedResult
+      if(failedResult.allowRetryCount! > 0){
+        errorMessage.value = `验证码错误，剩余可重试次数：${failedResult.allowRetryCount}`
+      }
+      else{
+        handleBackToEmail()
+      }
+    }
+    else{
+      errorMessage.value = `无法识别的响应结果, success=${result.success}`
+    }
   } catch (error) {
-    console.error('验证失败:', error)
-    // 错误信息已在store中处理
+    if(error instanceof BusinessError){
+      errorMessage.value = error.errorMessage
+    }
+    else if(error instanceof Error){
+      errorMessage.value = error.message
+    }
+    else{
+      errorMessage.value = '请求异常'
+    }
   }
 }
 
@@ -221,29 +253,12 @@ const handleBackToEmail = () => {
   authStore.clearVerifyingSession()
 }
 
-// 重新发送验证码
-const handleResendCode = async () => {
-  if (countdown.value > 0 || !verifyingSession.value?.emailAddress) return
-
-  try {
-    await authStore.createSession(verifyingSession.value.emailAddress)
-    startCountdown()
-  } catch (error) {
-    console.error('重新发送验证码失败:', error)
-  }
-}
-
 // 组件挂载时检查登录状态
 onMounted(() => {
   // 如果已经登录，直接跳转到首页
   if (authStore.isAuthenticated) {
     router.push('/')
     return
-  }
-
-  // 如果有正在验证的会话，恢复邮箱地址
-  if (verifyingSession.value?.emailAddress) {
-    emailAddress.value = verifyingSession.value.emailAddress
   }
 })
 
