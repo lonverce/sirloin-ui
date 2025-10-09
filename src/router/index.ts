@@ -63,7 +63,7 @@ router.beforeEach((to, from, next) => {
 
   // 设置页面标题
   if (to.meta.title) {
-    document.title = `${to.meta.title} - 排班助手`
+    document.title = `${to.meta.title} - TheHelper`
   }
 
   next()

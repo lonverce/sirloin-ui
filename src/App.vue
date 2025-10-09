@@ -46,14 +46,14 @@ onMounted(() => {
 
 <template>
   <v-app>
-    <v-navigation-drawer v-model="drawerStore.isOpen" temporary location="right" width="600" :elevation="1" persistent>
+    <v-navigation-drawer v-model="drawerStore.isOpen" temporary location="right" width="550" :elevation="1" persistent>
       <component :is="drawerStore.content" @close="drawerStore.close" />
     </v-navigation-drawer>
     <!-- 顶部导航栏（仅在登录后显示） -->
     <v-app-bar v-if="isAuthenticated" color="primary" dark app elevation="1" height="64">
       <v-app-bar-title class="text-h5 font-weight-bold ml-2">
         <v-icon left class="mr-3" size="32">mdi-vuetify</v-icon>
-        排班助手
+        The Helper
       </v-app-bar-title>
 
       <v-spacer></v-spacer>

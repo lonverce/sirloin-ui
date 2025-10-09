@@ -1,10 +1,5 @@
 <template>
-  <v-select :items="baseItems"
-    :model-value="selectedItemId"
-    hide-details
-    @update:model-value="updateModelValue"
-    :max-width="150"
-    density="compact">
+  <v-select :items="baseItems" :model-value="selectedItemId" @update:model-value="updateModelValue">
   </v-select>
 </template>
 
@@ -25,7 +20,7 @@ const baseItems = computed(() => {
   return props.items.map(item => ({
     title: item.name!,
     value: item.id!,
-    props:{
+    props: {
       subtitle: `${item.from}-${item.to}`
     }
   }))

@@ -20,7 +20,7 @@ type Header = {
 }
 
 const headers = ref<Header[]>([
-  { title: '我的门店', key: 'store', align: 'start', sortable: false, width: '400px', minWidth: '200px'},
+  { title: '我的门店', key: 'store', align: 'start', sortable: false, width: '400px', minWidth: '200px' },
   { title: '配置创建时间', key: 'creationTime', align: 'start', sortable: false, width: '250px', minWidth: '170px' },
   {
     title: '配置最后更新',
@@ -30,7 +30,7 @@ const headers = ref<Header[]>([
     width: '250px',
     minWidth: '170px'
   },
-  { title: '操作', key: 'actions', align: 'start', minWidth: '150px', sortable: false},
+  { title: '操作', key: 'actions', align: 'start', minWidth: '150px', sortable: false },
 ])
 
 const loading = ref(true)
@@ -46,30 +46,46 @@ async function loadItems({
 }) {
   loading.value = true
 
-  const pageResult = await apiClient.userApi.getArrangements({
-    SkipCount: (page - 1) * itemsPerPage,
-    MaxResultCount: itemsPerPage,
-  })
+  try {
+    const pageResult = await apiClient.userApi.getArrangements({
+      SkipCount: (page - 1) * itemsPerPage,
+      MaxResultCount: itemsPerPage,
+    })
 
-  arrangements.value = pageResult.items!
-  totalItems.value = pageResult.totalCount!
-  loading.value = false
+    arrangements.value = pageResult.items!
+    totalItems.value = pageResult.totalCount!
+  } finally {
+    loading.value = false
+  }
 }
 
 async function reloadArrangements() {
-  await apiClient.userApi.addArrangementsReload()
-  page.value = 1
+  loading.value = true
+  try {
+    await apiClient.userApi.addArrangementsReload()
+  }
+  finally {
+    loading.value = false
+  }
+
+  await refreshCurrentArrangements()
+}
+
+async function refreshCurrentArrangements() {
+  await loadItems({ page: page.value, itemsPerPage: itemsPerPage.value })
 }
 
 function editArrangement(id: string) {
-  drawerStore.open(h(ArrangementDetail, { arrangementId: id, onClose: (success: boolean) => {
-    if(success) {
-      console.log('成功保存')
+  drawerStore.open(h(ArrangementDetail, {
+    arrangementId: id, onClose: (success: boolean) => {
+      if (success) {
+        console.log('成功保存')
+      }
+      else {
+        console.log('取消保存')
+      }
     }
-    else {
-      console.log('取消保存')
-    }
-  } }))
+  }))
 }
 
 async function deleteArrangement(id: string) {
@@ -80,36 +96,17 @@ async function deleteArrangement(id: string) {
 <template>
   <v-layout>
     <v-main>
-      <v-data-table-server
-        v-model:items-per-page="itemsPerPage"
-        :headers="headers"
-        :page="page"
-        :items="arrangements"
-        :items-length="totalItems"
-        :hide-default-footer="arrangements.length < 5"
-        :loading="loading"
-        item-value="id"
-        @update:options="loadItems"
-      >
+      <v-data-table-server v-model:items-per-page="itemsPerPage" :headers="headers" :page="page" :items="arrangements"
+        :items-length="totalItems" :hide-default-footer="arrangements.length < 5" :loading="loading" item-value="id"
+        @update:options="loadItems">
         <template v-slot:top>
           <v-toolbar flat>
             <v-toolbar-title>
-              <v-icon
-                color="medium-emphasis"
-                icon="mdi-book-multiple"
-                size="x-small"
-                start
-              ></v-icon>
+              <v-icon color="medium-emphasis" icon="mdi-book-multiple" size="x-small" start></v-icon>
               班表配置
             </v-toolbar-title>
-
-            <v-btn
-              class="me-2"
-              prepend-icon="mdi-plus"
-              rounded="lg"
-              text="拉取门店配置"
-              @click="reloadArrangements"
-            ></v-btn>
+            <v-btn class="me-2" prepend-icon="mdi-plus" rounded="lg" text="拉取门店配置" @click="reloadArrangements"
+              :loading="loading"></v-btn>
           </v-toolbar>
         </template>
         <template v-slot:item="{ item }">
