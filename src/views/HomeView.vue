@@ -20,7 +20,7 @@ type Header = {
 }
 
 const headers = ref<Header[]>([
-  { title: '我的门店', key: 'store', align: 'start', sortable: false, width: '400px', minWidth: '200px' },
+  { title: '名称', key: 'store', align: 'start', sortable: false, width: '400px', minWidth: '200px' },
   { title: '配置创建时间', key: 'creationTime', align: 'start', sortable: false, width: '250px', minWidth: '170px' },
   {
     title: '配置最后更新',
@@ -77,9 +77,10 @@ async function refreshCurrentArrangements() {
 
 function editArrangement(id: string) {
   drawerStore.open(h(ArrangementDetail, {
-    arrangementId: id, onClose: (success: boolean) => {
+    arrangementId: id, onClose: async (success: boolean) => {
       if (success) {
         console.log('成功保存')
+        await refreshCurrentArrangements()
       }
       else {
         console.log('取消保存')
@@ -89,7 +90,14 @@ function editArrangement(id: string) {
 }
 
 async function deleteArrangement(id: string) {
-  await apiClient.userApi.deleteArrangementsById(id)
+  loading.value = true
+  try{
+    await apiClient.userApi.deleteArrangementsById(id)
+  }
+  finally {
+    loading.value = false
+  }
+  await refreshCurrentArrangements()
 }
 </script>
 
@@ -102,16 +110,16 @@ async function deleteArrangement(id: string) {
         <template v-slot:top>
           <v-toolbar flat>
             <v-toolbar-title>
-              <v-icon color="medium-emphasis" icon="mdi-book-multiple" size="x-small" start></v-icon>
-              班表配置
+              <span>我的门店</span>
             </v-toolbar-title>
-            <v-btn class="me-2" prepend-icon="mdi-plus" rounded="lg" text="拉取门店配置" @click="reloadArrangements"
-              :loading="loading"></v-btn>
+            <v-btn class="me-2" prepend-icon="mdi-cloud-sync-outline" text="一键同步" @click="reloadArrangements"
+              :loading="loading" color="primary">
+            </v-btn>
           </v-toolbar>
         </template>
         <template v-slot:item="{ item }">
           <tr>
-            <td class="text-start text-truncated">
+            <td class="text-start text-truncated font-weight-bold">
               {{ item.brand }}-{{ item.storeName }}
             </td>
 
@@ -122,15 +130,15 @@ async function deleteArrangement(id: string) {
             <td class="text-start" v-else>--</td>
             <td class="text-start">
               <div class="d-flex ga-4 align-center">
-                <a class="cursor-pointer" @click="editArrangement(item.id!)">编辑</a>
-                <a v-if="!item.disabled" class="cursor-pointer" @click="deleteArrangement(item.id!)">删除</a>
+                <a class="cursor-pointer" @click="editArrangement(item.id!)">排班配置</a>
+                <a v-if="!item.disabled" class="cursor-pointer text-error" @click="deleteArrangement(item.id!)">删除</a>
               </div>
             </td>
           </tr>
         </template>
         <template v-slot:no-data>
-          <v-alert type="warning" variant="outlined" class="ma-4">
-            当前没有任何班表配置。请点击上方的“拉取门店配置”按钮以获取最新的门店班表配置。
+          <v-alert type="warning" variant="outlined" width="300px" class="mx-auto mt-4">
+            您当前没有任何门店。请点击右上方的按钮“一键同步”你的门店。
           </v-alert>
         </template>
       </v-data-table-server>
