@@ -1,15 +1,12 @@
 <template>
-  <v-card title="编辑映射项" :elevation="1">
-    <template v-slot:append>
-      <v-btn variant="flat" @click="emit('close', false)">取消</v-btn>
-    </template>
+  <v-card :title="title" :elevation="1">
     <v-card-text>
       <v-form ref="form" @submit.prevent="() => save()">
         <div class="d-flex flex-column ga-1">
           <template v-if="operator.$type === 'create'">
             <v-text-field
               v-model="currentName"
-              label="名称"
+              label="定义项"
               required
               maxlength="8"
               clearable
@@ -29,6 +26,7 @@
             v-model="operator.supportAutoAdd"
             label="自动识别加班"
             density="compact"
+            color="primary"
             :rules="[checkSupportAutoAdd]"
           ></v-switch>
           <template v-if="operator.supportAutoAdd">
@@ -36,7 +34,7 @@
               v-model="operator.isAutoAddByPost"
               inline
               density="compact"
-              label="将‘+’后的数字识别为"
+              label="将‘+’后的数字自动识别为"
             >
               <v-radio label="早加班" :value="false" density="compact" class="mr-2"></v-radio>
               <v-radio label="晚加班" :value="true" density="compact"></v-radio>
@@ -50,7 +48,6 @@
                   :items="overTimes"
                   label="早加班(小时)"
                   clearable
-                  density="compact"
                 ></v-select>
               </v-col>
               <v-col cols="6">
@@ -59,7 +56,6 @@
                   :items="overTimes"
                   label="晚加班(小时)"
                   clearable
-                  density="compact"
                 ></v-select>
               </v-col>
             </v-row>
@@ -68,9 +64,9 @@
       </v-form>
     </v-card-text>
     <v-card-actions class="ga-2">
-      <v-btn color="error" variant="plain" v-if="!firstCreate" @click="remove"> 删除 </v-btn>
       <v-spacer></v-spacer>
-      <v-btn variant="text" color="success" @click="save">保存</v-btn>
+      <v-btn @click="emit('cancel')">取消</v-btn>
+      <v-btn color="success" @click="save">保存</v-btn>
     </v-card-actions>
   </v-card>
 </template>
@@ -90,7 +86,14 @@ const props = defineProps<{
   modelValue?: SirloinCreateMapItemDto | SirloinUpdateMapItemDto | null
   baseItems: SirloinBaseItemDto[]
   original?: SirloinMapItemDto
+  nameCheck?: (v: string) => boolean | string
 }>()
+
+const emit = defineEmits<{
+  (e: 'update:modelValue', value: SirloinCreateMapItemDto | SirloinUpdateMapItemDto): void
+  (e: 'cancel'): void
+}>()
+
 const form = ref()
 
 const operator = ref<SirloinUpdateMapItemDto | SirloinCreateMapItemDto>({
@@ -140,34 +143,11 @@ function createOperator(): SirloinUpdateMapItemDto | SirloinCreateMapItemDto {
   }
 }
 
-const emit = defineEmits<{
-  (e: 'update:modelValue', value: SirloinCreateMapItemDto | SirloinUpdateMapItemDto): void
-  (e: 'close', ok: boolean): void
-  (
-    e: 'delete',
-    value: SirloinCreateMapItemDto | SirloinUpdateMapItemDto,
-    fromModelValue: boolean,
-  ): void
-}>()
-
 async function save() {
   const validateResult = await form.value.validate()
   if (validateResult.valid) {
     emit('update:modelValue', operator.value)
-    emit('close', true)
   }
-}
-
-function remove() {
-  if (!props.modelValue) {
-    if (!firstCreate.value) {
-      emit('delete', operator.value, false)
-    }
-  } else {
-    emit('delete', operator.value, true)
-  }
-
-  emit('close', true)
 }
 
 function checkItemName(value: string | null): boolean | string {
@@ -185,6 +165,9 @@ function checkItemName(value: string | null): boolean | string {
     return '名称不能超过8个字符'
   }
 
+  if (props.nameCheck) {
+    return props.nameCheck(value)
+  }
   return true
 }
 
@@ -203,6 +186,17 @@ const currentName = computed({
       throw new Error('不能修改已存在映射项的名称')
     }
   },
+})
+
+const title = computed(() => {
+  if (operator.value.$type === 'create') {
+    if (firstCreate.value) {
+      return '新增自定义班次'
+    }
+    return '定义'
+  }
+
+  return `定义：${props.original?.name}`
 })
 
 function checkSupportAutoAdd(value: boolean) {

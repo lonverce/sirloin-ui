@@ -20,15 +20,17 @@
         <v-skeleton-loader :loading="isLoading" type="article">
           <div v-if="arrangement" class="d-flex flex-column ga-6">
             <div>
-              <v-chip color="primary">{{ `${arrangement.brand}-${arrangement.storeName}` }}</v-chip>
+              <v-chip prepend-icon="mdi-home" color="primary">{{ `${arrangement.brand}-${arrangement.storeName}` }}</v-chip>
             </div>
+
+            <!-- 自定义班次 -->
             <div>
               <v-data-table
                 :hide-default-footer="true"
                 :items-per-page="-1"
                 :headers="[
                   {
-                    title: '定义',
+                    title: '定义项',
                     key: 'name',
                     sortable: false,
                     align: 'start',
@@ -61,224 +63,48 @@
                 <template v-slot:top>
                   <v-toolbar flat density="compact">
                     <v-toolbar-title class="text-body-1"> 自定义班次 </v-toolbar-title>
-                    <v-dialog width="500" height="460">
+                    <v-dialog width="500">
                       <template v-slot:activator="{ props }">
                         <v-btn class="me-1" prepend-icon="mdi-plus" text="添加" v-bind="props">
                         </v-btn>
                       </template>
                       <template v-slot:default="{ isActive }">
-                        <EditArrangementMapItemView
-                          :baseItems="arrangement.baseItems || []"
-                          @close="() => (isActive.value = false)"
+                        <EditMapItemView
+                          :baseItems="arrangement.baseItems!"
+                          :name-check="(v) => checkMapItemName(v)"
+                          @cancel="() => (isActive.value = false)"
                           @update:model-value="
                             (value) => {
                               if (value) {
                                 mapItemModels.push({ operator: value } as MapItemModel)
                               }
+                              isActive.value = false
                             }
                           "
                         >
-                        </EditArrangementMapItemView>
+                        </EditMapItemView>
                       </template>
                     </v-dialog>
                   </v-toolbar>
                 </template>
                 <template v-slot:item="{ item }">
+                  <!-- 未操作 -->
                   <tr v-if="!item.operator">
                     <td class="text-start text-truncated">
                       {{ item.original!.name }}
                     </td>
                     <td>
-                      <template
-                        v-for="baseItem in arrangement.baseItems?.filter(
-                          (b) => b.id == item.original!.baseItemId,
-                        )"
-                        :key="baseItem.id"
-                      >
-                        <div>
-                          <div class="text-no-wrap text-truncated">{{ baseItem.name }}</div>
-                          <div class="text-no-wrap text-truncated text-caption text-disabled">
-                            {{ baseItem.from }}-{{ baseItem.to }}
-                          </div>
-                        </div>
-                      </template>
+                      <BaseItemsFilterView
+                        :baseItems="arrangement.baseItems!"
+                        :target="item.original!.baseItemId!"
+                      />
+                    </td>
+                    <td>
+                      <MapItemChipGroup :model-value="item.original!" />
                     </td>
                     <td>
                       <div class="d-flex ga-2">
-                        <template v-if="item.original!.supportAutoAdd">
-                          <template v-if="item.original!.isAutoAddByPost">
-                            <v-chip density="compact" size="small" color="teal-lighten-1"
-                              >+N</v-chip
-                            >
-                          </template>
-                          <template v-else>
-                            <v-chip density="compact" size="small" color="cyan-lighten-1"
-                              >N+</v-chip
-                            >
-                          </template>
-                        </template>
-                        <template v-else>
-                          <template v-if="item.original!.preOt">
-                            <v-chip density="compact" size="small" color="blue-grey-lighten-1"
-                              >{{ item.original!.preOt }}+</v-chip
-                            >
-                          </template>
-                          <template v-if="item.original!.postOt">
-                            <v-chip density="compact" size="small" color="blue-grey-lighten-1"
-                              >+{{ item.original!.postOt }}</v-chip
-                            >
-                          </template>
-                        </template>
-                      </div>
-                    </td>
-                    <td>
-                      <v-dialog width="500" height="450">
-                        <template v-slot:activator="{ props }">
-                          <v-btn
-                            icon
-                            size="default"
-                            density="compact"
-                            variant="plain"
-                            v-bind="props"
-                          >
-                            <v-icon>mdi-playlist-edit</v-icon>
-                          </v-btn>
-                        </template>
-                        <template v-slot:default="{ isActive }">
-                          <EditArrangementMapItemView
-                            :baseItems="arrangement.baseItems || []"
-                            v-model="item.operator"
-                            :original="item.original"
-                            @close="() => (isActive.value = false)"
-                            @delete="() => removeUpdatingItem(item)"
-                          >
-                          </EditArrangementMapItemView>
-                        </template>
-                      </v-dialog>
-                    </td>
-                  </tr>
-                  <tr v-else-if="item.operator.$type === 'create'">
-                    <td class="text-start text-truncated text-success">
-                      {{ item.operator.name }}
-                    </td>
-                    <td>
-                      <template
-                        v-for="baseItem in arrangement.baseItems?.filter(
-                          (b) => b.id == item.operator!.baseItemId,
-                        )"
-                        :key="baseItem.id"
-                      >
-                        <div>
-                          <div class="text-no-wrap text-truncated">{{ baseItem.name }}</div>
-                          <div class="text-no-wrap text-truncated text-caption text-disabled">
-                            {{ baseItem.from }}-{{ baseItem.to }}
-                          </div>
-                        </div>
-                      </template>
-                    </td>
-                    <td>
-                      <div class="d-flex ga-2">
-                        <template v-if="item.operator.supportAutoAdd">
-                          <template v-if="item.operator.isAutoAddByPost">
-                            <v-chip density="compact" size="small" color="teal-lighten-1"
-                              >+N</v-chip
-                            >
-                          </template>
-                          <template v-else>
-                            <v-chip density="compact" size="small" color="cyan-lighten-1"
-                              >N+</v-chip
-                            >
-                          </template>
-                        </template>
-                        <template v-else>
-                          <template v-if="item.operator.preOt">
-                            <v-chip density="compact" size="small" color="blue-grey-lighten-1"
-                              >{{ item.operator.preOt }}+</v-chip
-                            >
-                          </template>
-                          <template v-if="item.operator.postOt">
-                            <v-chip density="compact" size="small" color="blue-grey-lighten-1"
-                              >+{{ item.operator.postOt }}</v-chip
-                            >
-                          </template>
-                        </template>
-                      </div>
-                    </td>
-                    <td>
-                      <v-dialog width="500" height="460">
-                        <template v-slot:activator="{ props }">
-                          <v-btn
-                            icon
-                            size="default"
-                            density="compact"
-                            variant="plain"
-                            v-bind="props"
-                          >
-                            <v-icon>mdi-playlist-edit</v-icon>
-                          </v-btn>
-                        </template>
-                        <template v-slot:default="{ isActive }">
-                          <EditArrangementMapItemView
-                            :baseItems="arrangement.baseItems || []"
-                            v-model="item.operator"
-                            @close="() => (isActive.value = false)"
-                            @delete="() => removeCreatingItem(item)"
-                          >
-                          </EditArrangementMapItemView>
-                        </template>
-                      </v-dialog>
-                    </td>
-                  </tr>
-                  <tr v-else-if="item.operator.$type === 'update'">
-                    <td class="text-start text-truncated text-warning">
-                      {{ item.original?.name }}
-                    </td>
-                    <td>
-                      <template
-                        v-for="baseItem in arrangement.baseItems?.filter(
-                          (b) => b.id == item.operator!.baseItemId,
-                        )"
-                        :key="baseItem.id"
-                      >
-                        <div>
-                          <div class="text-no-wrap text-truncated">{{ baseItem.name }}</div>
-                          <div class="text-no-wrap text-truncated text-caption text-disabled">
-                            {{ baseItem.from }}-{{ baseItem.to }}
-                          </div>
-                        </div>
-                      </template>
-                    </td>
-                    <td>
-                      <div class="d-flex ga-2">
-                        <template v-if="item.operator.supportAutoAdd">
-                          <template v-if="item.operator.isAutoAddByPost">
-                            <v-chip density="compact" size="small" color="teal-lighten-1"
-                              >+N</v-chip
-                            >
-                          </template>
-                          <template v-else>
-                            <v-chip density="compact" size="small" color="cyan-lighten-1"
-                              >N+</v-chip
-                            >
-                          </template>
-                        </template>
-                        <template v-else>
-                          <template v-if="item.operator.preOt">
-                            <v-chip density="compact" size="small" color="blue-grey-lighten-1"
-                              >{{ item.operator.preOt }}+</v-chip
-                            >
-                          </template>
-                          <template v-if="item.operator.postOt">
-                            <v-chip density="compact" size="small" color="blue-grey-lighten-1"
-                              >+{{ item.operator.postOt }}</v-chip
-                            >
-                          </template>
-                        </template>
-                      </div>
-                    </td>
-                    <td>
-                      <div class="d-flex ga-2">
-                        <v-dialog width="500" height="450">
+                        <v-dialog width="500">
                           <template v-slot:activator="{ props }">
                             <v-btn
                               icon
@@ -291,13 +117,117 @@
                             </v-btn>
                           </template>
                           <template v-slot:default="{ isActive }">
-                            <EditArrangementMapItemView
-                              :baseItems="arrangement.baseItems || []"
+                            <EditMapItemView
+                              :name-check="(v) => checkMapItemName(v, item)"
+                              :baseItems="arrangement.baseItems!"
                               v-model="item.operator"
-                              @close="() => (isActive.value = false)"
-                              @delete="() => removeUpdatingItem(item)"
+                              :original="item.original"
+                              @cancel="() => (isActive.value = false)"
+                              @update:model-value="() => (isActive.value = false)"
                             >
-                            </EditArrangementMapItemView>
+                            </EditMapItemView>
+                          </template>
+                        </v-dialog>
+                        <v-btn
+                          icon
+                          size="default"
+                          density="compact"
+                          variant="plain"
+                          @click="() => removeUpdatingItem(item)"
+                        >
+                          <v-icon>mdi-close-circle-outline</v-icon>
+                        </v-btn>
+                      </div>
+                    </td>
+                  </tr>
+                  <!-- 新增 -->
+                  <tr v-else-if="item.operator.$type === 'create'">
+                    <td class="text-start text-truncated text-success">
+                      {{ item.operator.name }}
+                    </td>
+                    <td>
+                      <BaseItemsFilterView
+                        :baseItems="arrangement.baseItems!"
+                        :target="item.operator!.baseItemId!"
+                      />
+                    </td>
+                    <td>
+                      <MapItemChipGroup :model-value="item.operator!" />
+                    </td>
+                    <td>
+                      <div class="d-flex ga-2">
+                        <v-dialog width="500">
+                          <template v-slot:activator="{ props }">
+                            <v-btn
+                              icon
+                              size="default"
+                              density="compact"
+                              variant="plain"
+                              v-bind="props"
+                            >
+                              <v-icon>mdi-playlist-edit</v-icon>
+                            </v-btn>
+                          </template>
+                          <template v-slot:default="{ isActive }">
+                            <EditMapItemView
+                              :name-check="(v) => checkMapItemName(v, item)"
+                              :baseItems="arrangement.baseItems!"
+                              v-model="item.operator"
+                              @cancel="() => (isActive.value = false)"
+                              @update:model-value="() => (isActive.value = false)"
+                            >
+                            </EditMapItemView>
+                          </template>
+                        </v-dialog>
+                        <v-btn
+                          icon
+                          size="default"
+                          density="compact"
+                          variant="plain"
+                          @click="() => removeCreatingItem(item)"
+                        >
+                          <v-icon>mdi-close-circle-outline</v-icon>
+                        </v-btn>
+                      </div>
+                    </td>
+                  </tr>
+                  <!-- 修改 -->
+                  <tr v-else-if="item.operator.$type === 'update'">
+                    <td class="text-start text-truncated text-warning">
+                      {{ item.original?.name }}
+                    </td>
+                    <td>
+                      <BaseItemsFilterView
+                        :baseItems="arrangement.baseItems!"
+                        :target="item.operator!.baseItemId!"
+                      />
+                    </td>
+                    <td>
+                      <MapItemChipGroup :model-value="item.operator!" />
+                    </td>
+                    <td>
+                      <div class="d-flex ga-2">
+                        <v-dialog width="500">
+                          <template v-slot:activator="{ props }">
+                            <v-btn
+                              icon
+                              size="default"
+                              density="compact"
+                              variant="plain"
+                              v-bind="props"
+                            >
+                              <v-icon>mdi-playlist-edit</v-icon>
+                            </v-btn>
+                          </template>
+                          <template v-slot:default="{ isActive }">
+                            <EditMapItemView
+                              :baseItems="arrangement.baseItems!"
+                              :original="item.original"
+                              v-model="item.operator"
+                              @cancel="() => (isActive.value = false)"
+                              @update:model-value="() => (isActive.value = false)"
+                            >
+                            </EditMapItemView>
                           </template>
                         </v-dialog>
                         <v-btn
@@ -312,48 +242,19 @@
                       </div>
                     </td>
                   </tr>
-                  <tr v-else-if="item.operator.$type === 'delete'" class="">
+                  <!-- 删除 -->
+                  <tr v-else-if="item.operator.$type === 'delete'">
                     <td class="text-start text-truncated text-error text-decoration-line-through">
                       <span>{{ item.original?.name }}</span>
                     </td>
                     <td class="text-decoration-line-through text-disabled">
-                      <template
-                        v-for="baseItem in arrangement.baseItems?.filter(
-                          (b) => b.id == item.operator!.baseItemId,
-                        )"
-                        :key="baseItem.id"
-                      >
-                        <div>
-                          <div class="text-no-wrap text-truncated">{{ baseItem.name }}</div>
-                          <div class="text-no-wrap text-truncated text-caption text-disabled">
-                            {{ baseItem.from }}-{{ baseItem.to }}
-                          </div>
-                        </div>
-                      </template>
+                      <BaseItemsFilterView
+                        :baseItems="arrangement.baseItems!"
+                        :target="item.original!.baseItemId!"
+                      />
                     </td>
                     <td class="text-decoration-line-through text-disabled">
-                      <div class="d-flex ga-2">
-                        <template v-if="item.operator.supportAutoAdd">
-                          <template v-if="item.operator.isAutoAddByPost">
-                            <v-chip density="compact" size="small">+N</v-chip>
-                          </template>
-                          <template v-else>
-                            <v-chip density="compact" size="small">N+</v-chip>
-                          </template>
-                        </template>
-                        <template v-else>
-                          <template v-if="item.operator.preOt">
-                            <v-chip density="compact" size="small"
-                              >{{ item.operator.preOt }}+</v-chip
-                            >
-                          </template>
-                          <template v-if="item.operator.postOt">
-                            <v-chip density="compact" size="small"
-                              >+{{ item.operator.postOt }}</v-chip
-                            >
-                          </template>
-                        </template>
-                      </div>
+                      <MapItemChipGroup :model-value="item.original!" :color="null" />
                     </td>
                     <td>
                       <v-btn
@@ -371,7 +272,7 @@
               </v-data-table>
               <v-divider></v-divider>
             </div>
-
+            <!-- 自定义休假 -->
             <div>
               <v-data-table
                 :hide-default-footer="true"
@@ -391,15 +292,25 @@
                 <template v-slot:top>
                   <v-toolbar flat density="compact">
                     <v-toolbar-title class="text-body-1"> 自定义休假 </v-toolbar-title>
-                    <CreateArrangementOffItemDialog
-                      :name-check="checkOffItemName"
-                      @save="(item) => offItemModels.push({ operator: item } as OffItemModel)"
-                    >
+                    <v-dialog width="400" height="250" :persistent="false">
                       <template #activator="{ props }">
                         <v-btn class="me-1" prepend-icon="mdi-plus" text="添加" v-bind="props">
                         </v-btn>
                       </template>
-                    </CreateArrangementOffItemDialog>
+                      <template #default="{ isActive }">
+                        <CreateOffItemView
+                          @cancel="() => (isActive.value = false)"
+                          @save="
+                            (item) => (
+                              offItemModels.push({ operator: item } as OffItemModel),
+                              (isActive.value = false)
+                            )
+                          "
+                          :name-check="checkOffItemName"
+                        >
+                        </CreateOffItemView>
+                      </template>
+                    </v-dialog>
                   </v-toolbar>
                 </template>
                 <template v-slot:item="{ item }">
@@ -410,7 +321,13 @@
                           {{ item.operator.name }}
                         </td>
                         <td>
-                          <v-btn icon size="default" density="compact" variant="plain" @click="() => removeOffItem(item)">
+                          <v-btn
+                            icon
+                            size="default"
+                            density="compact"
+                            variant="plain"
+                            @click="() => removeOffItem(item)"
+                          >
                             <v-icon>mdi-close-circle-outline</v-icon>
                           </v-btn>
                         </td>
@@ -443,7 +360,13 @@
                         {{ item.original.name }}
                       </td>
                       <td>
-                        <v-btn icon size="default" density="compact" variant="plain" @click="() => removeOffItem(item)">
+                        <v-btn
+                          icon
+                          size="default"
+                          density="compact"
+                          variant="plain"
+                          @click="() => removeOffItem(item)"
+                        >
                           <v-icon>mdi-close-circle-outline</v-icon>
                         </v-btn>
                       </td>
@@ -451,6 +374,7 @@
                   </template>
                 </template>
               </v-data-table>
+              <v-divider></v-divider>
             </div>
           </div>
         </v-skeleton-loader>
@@ -470,9 +394,11 @@ import type {
   SirloinOffItemDto,
   SirloinUpsertOffItemDto,
 } from '@/api/generated/userApi'
-import EditArrangementMapItemView from './EditArrangementMapItemView.vue'
+import EditMapItemView from './EditMapItemView.vue'
 import { BusinessError } from '@/api/apiClient'
-import CreateArrangementOffItemDialog from './CreateArrangementOffItemDialog.vue'
+import CreateOffItemView from './CreateOffItemView.vue'
+import BaseItemsFilterView from './BaseItemsFilterView.vue'
+import MapItemChipGroup from './MapItemChipGroup.vue'
 
 const props = defineProps<{
   arrangementId: string
@@ -511,8 +437,7 @@ onMounted(async () => {
     offItemModels.value = arrangement.value.offItems!.map((item) => {
       return { original: item } as OffItemModel
     })
-  }
-  catch (error) {
+  } catch (error) {
     if (error instanceof BusinessError) {
       errorMessage.value = `${error.message}. ${error.code}`
     } else if (error instanceof Error) {
@@ -521,8 +446,7 @@ onMounted(async () => {
       errorMessage.value = '请求异常'
     }
     return
-  }
-  finally {
+  } finally {
     isLoading.value = false
   }
 })
@@ -557,6 +481,25 @@ function removeOffItem(item: OffItemModel) {
   }
 }
 
+function checkMapItemName(name: string, excludeItem?: MapItemModel): boolean | string {
+  if (
+    mapItemModels.value
+      .filter(i => i != excludeItem)
+      .some(i => {
+        if(i.original){
+          return i.original.name === name
+        } else if(i.operator?.$type == 'create'){
+          return i.operator.name === name
+        }
+        return false
+      })
+  ) {
+    return '定义项已存在'
+  }
+
+  return true
+}
+
 function checkOffItemName(name: string): boolean | string {
   if (offItemModels.value.some((i) => i.operator?.name === name || i.original?.name === name)) {
     return '名称已存在'
@@ -576,7 +519,9 @@ async function saveArrangement() {
         .filter((i) => i.operator != null)
         .map((i) => i.operator! as SirloinUpsertMapItemDto),
 
-      offItems: offItemModels.value.filter(i => i.operator != undefined).map(i => i.operator! as SirloinUpsertOffItemDto),
+      offItems: offItemModels.value
+        .filter((i) => i.operator != undefined)
+        .map((i) => i.operator! as SirloinUpsertOffItemDto),
     } as SirloinUpdateArrangementRequest)
   } catch (error) {
     if (error instanceof BusinessError) {

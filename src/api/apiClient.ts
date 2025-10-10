@@ -23,7 +23,8 @@ export class ApiClient extends UserApi<string> {
     super({
       // 使用项目的 axios 实例配置
       baseURL: import.meta.env.VITE_API_BASE_URL,
-      timeout: 10000,
+      // 30 秒超时
+      timeout: 1000 * 30,
       // 安全工作器 - 自动添加认证信息
       securityWorker: (token: string | null): AxiosRequestConfig => {
         if (token) {
@@ -39,7 +40,6 @@ export class ApiClient extends UserApi<string> {
       secure: true,
       // 默认响应格式
       format: 'json',
-
     })
 
     // 设置初始安全数据（从 localStorage 获取 token）
