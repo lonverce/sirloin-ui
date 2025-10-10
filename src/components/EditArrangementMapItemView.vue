@@ -4,7 +4,7 @@
       <v-btn variant="flat" @click="emit('close', false)">取消</v-btn>
     </template>
     <v-card-text>
-      <v-form ref="form">
+      <v-form ref="form" @submit.prevent="() => save()">
         <div class="d-flex flex-column ga-1">
           <template v-if="operator.$type === 'create'">
             <v-text-field
@@ -14,6 +14,7 @@
               maxlength="8"
               clearable
               counter
+              autofocus
               :rules="[checkItemName]"
             ></v-text-field>
           </template>

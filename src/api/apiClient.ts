@@ -1,3 +1,4 @@
+import router from '@/router'
 import { UserApi } from './generated/userApi'
 import type { AxiosRequestConfig } from 'axios'
 
@@ -67,7 +68,7 @@ export class ApiClient extends UserApi<string> {
           if (response.status === 401) {
             // 未授权，可以在这里处理登录跳转
             localStorage.removeItem('auth_token')
-            // router.push('/login')
+            router.push({ name: 'login', query: { redirect: router.currentRoute.value.fullPath } })
             return Promise.reject(error)
           }
 

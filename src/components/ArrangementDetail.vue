@@ -305,7 +305,6 @@
                           size="default"
                           density="compact"
                           variant="plain"
-                          v-bind="props"
                           @click="() => (item.operator = null)"
                         >
                           <v-icon>mdi-undo</v-icon>
@@ -362,7 +361,6 @@
                         size="default"
                         density="compact"
                         variant="plain"
-                        v-bind="props"
                         @click="() => (item.operator = null)"
                       >
                         <v-icon>mdi-undo</v-icon>
@@ -383,6 +381,7 @@
                   { title: '操作', key: 'action', sortable: false, align: 'start', width: '142px' },
                 ]"
                 density="compact"
+                :items="offItemModels"
               >
                 <template v-slot:no-data>
                   <v-alert type="info" variant="outlined" width="300px" class="mx-auto mt-4">
@@ -392,27 +391,64 @@
                 <template v-slot:top>
                   <v-toolbar flat density="compact">
                     <v-toolbar-title class="text-body-1"> 自定义休假 </v-toolbar-title>
-                    <v-dialog width="500" height="460">
-                      <template v-slot:activator="{ props }">
+                    <CreateArrangementOffItemDialog
+                      :name-check="checkOffItemName"
+                      @save="(item) => offItemModels.push({ operator: item } as OffItemModel)"
+                    >
+                      <template #activator="{ props }">
                         <v-btn class="me-1" prepend-icon="mdi-plus" text="添加" v-bind="props">
                         </v-btn>
                       </template>
-                      <template v-slot:default="{ isActive }">
-                        <EditArrangementMapItemView
-                          :baseItems="arrangement.baseItems || []"
-                          @close="() => (isActive.value = false)"
-                          @update:model-value="
-                            (value) => {
-                              if (value) {
-                                mapItemModels.push({ operator: value } as MapItemModel)
-                              }
-                            }
-                          "
-                        >
-                        </EditArrangementMapItemView>
-                      </template>
-                    </v-dialog>
+                    </CreateArrangementOffItemDialog>
                   </v-toolbar>
+                </template>
+                <template v-slot:item="{ item }">
+                  <template v-if="item.operator">
+                    <template v-if="item.operator.$type === 'create'">
+                      <tr>
+                        <td class="text-start text-truncated text-success">
+                          {{ item.operator.name }}
+                        </td>
+                        <td>
+                          <v-btn icon size="default" density="compact" variant="plain" @click="() => removeOffItem(item)">
+                            <v-icon>mdi-close-circle-outline</v-icon>
+                          </v-btn>
+                        </td>
+                      </tr>
+                    </template>
+                    <template v-else>
+                      <tr>
+                        <td
+                          class="text-start text-truncated text-error text-decoration-line-through"
+                        >
+                          {{ item.operator.name }}
+                        </td>
+                        <td>
+                          <v-btn
+                            icon
+                            size="default"
+                            density="compact"
+                            variant="plain"
+                            @click="() => (item.operator = undefined)"
+                          >
+                            <v-icon>mdi-undo</v-icon>
+                          </v-btn>
+                        </td>
+                      </tr>
+                    </template>
+                  </template>
+                  <template v-else-if="item.original">
+                    <tr>
+                      <td class="text-start text-truncated">
+                        {{ item.original.name }}
+                      </td>
+                      <td>
+                        <v-btn icon size="default" density="compact" variant="plain" @click="() => removeOffItem(item)">
+                          <v-icon>mdi-close-circle-outline</v-icon>
+                        </v-btn>
+                      </td>
+                    </tr>
+                  </template>
                 </template>
               </v-data-table>
             </div>
@@ -431,9 +467,12 @@ import type {
   SirloinUpsertMapItemDto,
   SirloinMapItemDto,
   SirloinUpdateArrangementRequest,
+  SirloinOffItemDto,
+  SirloinUpsertOffItemDto,
 } from '@/api/generated/userApi'
 import EditArrangementMapItemView from './EditArrangementMapItemView.vue'
-import { BusinessError } from '@/api/apiClient';
+import { BusinessError } from '@/api/apiClient'
+import CreateArrangementOffItemDialog from './CreateArrangementOffItemDialog.vue'
 
 const props = defineProps<{
   arrangementId: string
@@ -450,9 +489,15 @@ interface MapItemModel {
   operator: SirloinUpsertMapItemDto | null
 }
 
+interface OffItemModel {
+  original?: SirloinOffItemDto
+  operator?: SirloinUpsertOffItemDto
+}
+
 const isLoading = ref(true)
 const arrangement = ref<SirloinArrangementDto | null>(null)
 const mapItemModels = ref<MapItemModel[]>([])
+const offItemModels = ref<OffItemModel[]>([])
 
 onMounted(async () => {
   const id = props.arrangementId
@@ -462,7 +507,22 @@ onMounted(async () => {
     mapItemModels.value = arrangement.value.mapItems!.map((item) => {
       return { original: item, operator: null } as MapItemModel
     })
-  } finally {
+
+    offItemModels.value = arrangement.value.offItems!.map((item) => {
+      return { original: item } as OffItemModel
+    })
+  }
+  catch (error) {
+    if (error instanceof BusinessError) {
+      errorMessage.value = `${error.message}. ${error.code}`
+    } else if (error instanceof Error) {
+      errorMessage.value = error.message
+    } else {
+      errorMessage.value = '请求异常'
+    }
+    return
+  }
+  finally {
     isLoading.value = false
   }
 })
@@ -484,6 +544,26 @@ function removeUpdatingItem(item: MapItemModel) {
   }
 }
 
+function removeOffItem(item: OffItemModel) {
+  //offItemModels.value = offItemModels.value.filter(i => i != item)
+  if (item.original) {
+    item.operator = {
+      $type: 'delete',
+      id: item.original.id!,
+      name: item.original.name,
+    }
+  } else {
+    offItemModels.value = offItemModels.value.filter((i) => i != item)
+  }
+}
+
+function checkOffItemName(name: string): boolean | string {
+  if (offItemModels.value.some((i) => i.operator?.name === name || i.original?.name === name)) {
+    return '名称已存在'
+  }
+  return true
+}
+
 async function saveArrangement() {
   if (!arrangement.value) return
 
@@ -496,22 +576,18 @@ async function saveArrangement() {
         .filter((i) => i.operator != null)
         .map((i) => i.operator! as SirloinUpsertMapItemDto),
 
-      offItems: [],
+      offItems: offItemModels.value.filter(i => i.operator != undefined).map(i => i.operator! as SirloinUpsertOffItemDto),
     } as SirloinUpdateArrangementRequest)
-  }
-  catch (error) {
+  } catch (error) {
     if (error instanceof BusinessError) {
       errorMessage.value = `${error.message}. ${error.code}`
-    }
-    else if(error instanceof Error) {
+    } else if (error instanceof Error) {
       errorMessage.value = error.message
-    }
-    else {
+    } else {
       errorMessage.value = '请求异常'
     }
     return
-  }
-  finally {
+  } finally {
     isLoading.value = false
   }
 
