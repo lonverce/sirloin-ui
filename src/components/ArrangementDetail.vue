@@ -18,43 +18,39 @@
           {{ errorMessage }}
         </v-alert>
         <v-skeleton-loader :loading="isLoading" type="article">
-          <div v-if="arrangement" class="d-flex flex-column ga-6">
+          <div v-if="arrangement" class="d-flex flex-column ga-8">
             <div>
-              <v-chip prepend-icon="mdi-home" color="primary">{{ `${arrangement.brand}-${arrangement.storeName}` }}</v-chip>
+              <v-chip prepend-icon="mdi-home" color="primary">{{ `${arrangement.brand}-${arrangement.storeName}`
+                }}</v-chip>
             </div>
 
             <!-- 自定义班次 -->
             <div>
-              <v-data-table
-                :hide-default-footer="true"
-                :items-per-page="-1"
-                :headers="[
-                  {
-                    title: '定义项',
-                    key: 'name',
-                    sortable: false,
-                    align: 'start',
-                    width: '95px',
-                    maxWidth: '120px',
-                    minWidth: '85px',
-                  },
-                  {
-                    title: '系统班次',
-                    key: 'baseItem',
-                    sortable: false,
-                    align: 'start',
-                  },
-                  { title: '附加工时', key: 'supportAutoAdd', sortable: false, align: 'start' },
-                  {
-                    title: '操作',
-                    key: 'actions',
-                    sortable: false,
-                    align: 'start',
-                    width: '142px',
-                  },
-                ]"
-                :items="mapItemModels"
-              >
+              <v-data-table :hide-default-footer="true" :items-per-page="-1" :headers="[
+                {
+                  title: '定义项',
+                  key: 'name',
+                  sortable: false,
+                  align: 'start',
+                  width: '95px',
+                  maxWidth: '120px',
+                  minWidth: '85px',
+                },
+                {
+                  title: '系统班次',
+                  key: 'baseItem',
+                  sortable: false,
+                  align: 'start',
+                },
+                { title: '附加工时', key: 'supportAutoAdd', sortable: false, align: 'start' },
+                {
+                  title: '操作',
+                  key: 'actions',
+                  sortable: false,
+                  align: 'start',
+                  width: '142px',
+                },
+              ]" :items="mapItemModels">
                 <template v-slot:no-data>
                   <v-alert type="info" variant="outlined" width="300px" class="mx-auto mt-4">
                     当前还没有任何自定义班次。请点击右上方的“添加”按钮，添加自定义班次。
@@ -65,23 +61,19 @@
                     <v-toolbar-title class="text-body-1"> 自定义班次 </v-toolbar-title>
                     <v-dialog width="500">
                       <template v-slot:activator="{ props }">
-                        <v-btn class="me-1" prepend-icon="mdi-plus" text="添加" v-bind="props">
+                        <v-btn class="me-1" prepend-icon="mdi-plus" text="添加" v-bind="props" size="small">
                         </v-btn>
                       </template>
                       <template v-slot:default="{ isActive }">
-                        <EditMapItemView
-                          :baseItems="arrangement.baseItems!"
-                          :name-check="(v) => checkMapItemName(v)"
-                          @cancel="() => (isActive.value = false)"
-                          @update:model-value="
+                        <EditMapItemView :baseItems="arrangement.baseItems!" :name-check="(v) => checkMapItemName(v)"
+                          @cancel="() => (isActive.value = false)" @update:model-value="
                             (value) => {
                               if (value) {
                                 mapItemModels.push({ operator: value } as MapItemModel)
                               }
                               isActive.value = false
                             }
-                          "
-                        >
+                          ">
                         </EditMapItemView>
                       </template>
                     </v-dialog>
@@ -94,10 +86,7 @@
                       {{ item.original!.name }}
                     </td>
                     <td>
-                      <BaseItemsFilterView
-                        :baseItems="arrangement.baseItems!"
-                        :target="item.original!.baseItemId!"
-                      />
+                      <BaseItemsFilterView :baseItems="arrangement.baseItems!" :target="item.original!.baseItemId!" />
                     </td>
                     <td>
                       <MapItemChipGroup :model-value="item.original!" />
@@ -106,35 +95,20 @@
                       <div class="d-flex ga-2">
                         <v-dialog width="500">
                           <template v-slot:activator="{ props }">
-                            <v-btn
-                              icon
-                              size="default"
-                              density="compact"
-                              variant="plain"
-                              v-bind="props"
-                            >
+                            <v-btn icon size="default" density="compact" variant="plain" v-bind="props" title="编辑">
                               <v-icon>mdi-playlist-edit</v-icon>
                             </v-btn>
                           </template>
                           <template v-slot:default="{ isActive }">
-                            <EditMapItemView
-                              :name-check="(v) => checkMapItemName(v, item)"
-                              :baseItems="arrangement.baseItems!"
-                              v-model="item.operator"
-                              :original="item.original"
+                            <EditMapItemView :name-check="(v) => checkMapItemName(v, item)"
+                              :baseItems="arrangement.baseItems!" v-model="item.operator" :original="item.original"
                               @cancel="() => (isActive.value = false)"
-                              @update:model-value="() => (isActive.value = false)"
-                            >
+                              @update:model-value="() => (isActive.value = false)">
                             </EditMapItemView>
                           </template>
                         </v-dialog>
-                        <v-btn
-                          icon
-                          size="default"
-                          density="compact"
-                          variant="plain"
-                          @click="() => removeUpdatingItem(item)"
-                        >
+                        <v-btn icon size="default" density="compact" variant="plain" title="删除"
+                          @click="() => removeUpdatingItem(item)">
                           <v-icon>mdi-close-circle-outline</v-icon>
                         </v-btn>
                       </div>
@@ -146,10 +120,7 @@
                       {{ item.operator.name }}
                     </td>
                     <td>
-                      <BaseItemsFilterView
-                        :baseItems="arrangement.baseItems!"
-                        :target="item.operator!.baseItemId!"
-                      />
+                      <BaseItemsFilterView :baseItems="arrangement.baseItems!" :target="item.operator!.baseItemId!" />
                     </td>
                     <td>
                       <MapItemChipGroup :model-value="item.operator!" />
@@ -158,34 +129,20 @@
                       <div class="d-flex ga-2">
                         <v-dialog width="500">
                           <template v-slot:activator="{ props }">
-                            <v-btn
-                              icon
-                              size="default"
-                              density="compact"
-                              variant="plain"
-                              v-bind="props"
-                            >
+                            <v-btn icon size="default" density="compact" variant="plain" v-bind="props" title="编辑">
                               <v-icon>mdi-playlist-edit</v-icon>
                             </v-btn>
                           </template>
                           <template v-slot:default="{ isActive }">
-                            <EditMapItemView
-                              :name-check="(v) => checkMapItemName(v, item)"
-                              :baseItems="arrangement.baseItems!"
-                              v-model="item.operator"
+                            <EditMapItemView :name-check="(v) => checkMapItemName(v, item)"
+                              :baseItems="arrangement.baseItems!" v-model="item.operator"
                               @cancel="() => (isActive.value = false)"
-                              @update:model-value="() => (isActive.value = false)"
-                            >
+                              @update:model-value="() => (isActive.value = false)">
                             </EditMapItemView>
                           </template>
                         </v-dialog>
-                        <v-btn
-                          icon
-                          size="default"
-                          density="compact"
-                          variant="plain"
-                          @click="() => removeCreatingItem(item)"
-                        >
+                        <v-btn icon size="default" density="compact" variant="plain" title="删除"
+                          @click="() => removeCreatingItem(item)">
                           <v-icon>mdi-close-circle-outline</v-icon>
                         </v-btn>
                       </div>
@@ -197,10 +154,7 @@
                       {{ item.original?.name }}
                     </td>
                     <td>
-                      <BaseItemsFilterView
-                        :baseItems="arrangement.baseItems!"
-                        :target="item.operator!.baseItemId!"
-                      />
+                      <BaseItemsFilterView :baseItems="arrangement.baseItems!" :target="item.operator!.baseItemId!" />
                     </td>
                     <td>
                       <MapItemChipGroup :model-value="item.operator!" />
@@ -209,34 +163,19 @@
                       <div class="d-flex ga-2">
                         <v-dialog width="500">
                           <template v-slot:activator="{ props }">
-                            <v-btn
-                              icon
-                              size="default"
-                              density="compact"
-                              variant="plain"
-                              v-bind="props"
-                            >
+                            <v-btn icon size="default" density="compact" variant="plain" v-bind="props" title="编辑">
                               <v-icon>mdi-playlist-edit</v-icon>
                             </v-btn>
                           </template>
                           <template v-slot:default="{ isActive }">
-                            <EditMapItemView
-                              :baseItems="arrangement.baseItems!"
-                              :original="item.original"
-                              v-model="item.operator"
-                              @cancel="() => (isActive.value = false)"
-                              @update:model-value="() => (isActive.value = false)"
-                            >
+                            <EditMapItemView :baseItems="arrangement.baseItems!" :original="item.original"
+                              v-model="item.operator" @cancel="() => (isActive.value = false)"
+                              @update:model-value="() => (isActive.value = false)">
                             </EditMapItemView>
                           </template>
                         </v-dialog>
-                        <v-btn
-                          icon
-                          size="default"
-                          density="compact"
-                          variant="plain"
-                          @click="() => (item.operator = null)"
-                        >
+                        <v-btn icon size="default" density="compact" variant="plain" title="撤销修改"
+                          @click="() => (item.operator = null)">
                           <v-icon>mdi-undo</v-icon>
                         </v-btn>
                       </div>
@@ -248,22 +187,14 @@
                       <span>{{ item.original?.name }}</span>
                     </td>
                     <td class="text-decoration-line-through text-disabled">
-                      <BaseItemsFilterView
-                        :baseItems="arrangement.baseItems!"
-                        :target="item.original!.baseItemId!"
-                      />
+                      <BaseItemsFilterView :baseItems="arrangement.baseItems!" :target="item.original!.baseItemId!" />
                     </td>
                     <td class="text-decoration-line-through text-disabled">
                       <MapItemChipGroup :model-value="item.original!" :color="null" />
                     </td>
                     <td>
-                      <v-btn
-                        icon
-                        size="default"
-                        density="compact"
-                        variant="plain"
-                        @click="() => (item.operator = null)"
-                      >
+                      <v-btn icon size="default" density="compact" variant="plain" title="撤销删除"
+                        @click="() => (item.operator = null)">
                         <v-icon>mdi-undo</v-icon>
                       </v-btn>
                     </td>
@@ -274,16 +205,10 @@
             </div>
             <!-- 自定义休假 -->
             <div>
-              <v-data-table
-                :hide-default-footer="true"
-                :items-per-page="-1"
-                :headers="[
-                  { title: '定义', key: 'name', sortable: false, align: 'start' },
-                  { title: '操作', key: 'action', sortable: false, align: 'start', width: '142px' },
-                ]"
-                density="compact"
-                :items="offItemModels"
-              >
+              <v-data-table :hide-default-footer="true" :items-per-page="-1" :headers="[
+                { title: '定义', key: 'name', sortable: false, align: 'start' },
+                { title: '操作', key: 'action', sortable: false, align: 'start', width: '142px' },
+              ]" density="compact" :items="offItemModels">
                 <template v-slot:no-data>
                   <v-alert type="info" variant="outlined" width="300px" class="mx-auto mt-4">
                     当前还没有任何自定义休假项。请点击右上方的“添加”按钮，添加自定义休假项。
@@ -298,16 +223,12 @@
                         </v-btn>
                       </template>
                       <template #default="{ isActive }">
-                        <CreateOffItemView
-                          @cancel="() => (isActive.value = false)"
-                          @save="
-                            (item) => (
-                              offItemModels.push({ operator: item } as OffItemModel),
-                              (isActive.value = false)
-                            )
-                          "
-                          :name-check="checkOffItemName"
-                        >
+                        <CreateOffItemView @cancel="() => (isActive.value = false)" @save="
+                          (item) => (
+                            offItemModels.push({ operator: item } as OffItemModel),
+                            (isActive.value = false)
+                          )
+                        " :name-check="checkOffItemName">
                         </CreateOffItemView>
                       </template>
                     </v-dialog>
@@ -321,13 +242,8 @@
                           {{ item.operator.name }}
                         </td>
                         <td>
-                          <v-btn
-                            icon
-                            size="default"
-                            density="compact"
-                            variant="plain"
-                            @click="() => removeOffItem(item)"
-                          >
+                          <v-btn icon size="default" density="compact" variant="plain" title="删除"
+                            @click="() => removeOffItem(item)">
                             <v-icon>mdi-close-circle-outline</v-icon>
                           </v-btn>
                         </td>
@@ -335,19 +251,12 @@
                     </template>
                     <template v-else>
                       <tr>
-                        <td
-                          class="text-start text-truncated text-error text-decoration-line-through"
-                        >
+                        <td class="text-start text-truncated text-error text-decoration-line-through">
                           {{ item.operator.name }}
                         </td>
                         <td>
-                          <v-btn
-                            icon
-                            size="default"
-                            density="compact"
-                            variant="plain"
-                            @click="() => (item.operator = undefined)"
-                          >
+                          <v-btn icon size="default" density="compact" variant="plain" title="撤销删除"
+                            @click="() => (item.operator = undefined)">
                             <v-icon>mdi-undo</v-icon>
                           </v-btn>
                         </td>
@@ -360,13 +269,8 @@
                         {{ item.original.name }}
                       </td>
                       <td>
-                        <v-btn
-                          icon
-                          size="default"
-                          density="compact"
-                          variant="plain"
-                          @click="() => removeOffItem(item)"
-                        >
+                        <v-btn icon size="default" density="compact" variant="plain" title="删除"
+                          @click="() => removeOffItem(item)">
                           <v-icon>mdi-close-circle-outline</v-icon>
                         </v-btn>
                       </td>
@@ -486,9 +390,9 @@ function checkMapItemName(name: string, excludeItem?: MapItemModel): boolean | s
     mapItemModels.value
       .filter(i => i != excludeItem)
       .some(i => {
-        if(i.original){
+        if (i.original) {
           return i.original.name === name
-        } else if(i.operator?.$type == 'create'){
+        } else if (i.operator?.$type == 'create') {
           return i.operator.name === name
         }
         return false
