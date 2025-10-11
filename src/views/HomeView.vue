@@ -5,7 +5,7 @@ import type { SirloinArrangementListDto } from '@/api/generated/userApi'
 import { useDrawerStore } from '@/stores/drawer'
 import ArrangementDetail from '@/components/ArrangementDetail.vue'
 import ArrangementCard from '@/components/ArrangementCard.vue'
-
+import UploadScheduleView from '@/components/UploadScheduleView.vue'
 const drawerStore = useDrawerStore()
 const arrangements = ref<SirloinArrangementListDto[]>([]) // 这里可以替换为实际的班表数据
 const loading = ref(true)
@@ -56,6 +56,20 @@ function editArrangement(id: string) {
   }))
 }
 
+function uploadSchedule(item: SirloinArrangementListDto) {
+  drawerStore.open(h(UploadScheduleView, {
+    arrangement: item, onClose: async (success: boolean) => {
+      if (success) {
+        console.log('成功上传排班')
+        await refreshCurrentArrangements()
+      }
+      else {
+        console.log('取消上传排班')
+      }
+    }
+  }))
+}
+
 </script>
 
 <template>
@@ -75,7 +89,8 @@ function editArrangement(id: string) {
 
     <div class="d-flex flex-wrap ga-2">
       <template v-for="item in arrangements" :key="item.id">
-        <ArrangementCard :arrangement="item" @edit-clicked="editArrangement" />
+        <ArrangementCard :arrangement="item" @edit-clicked="editArrangement"
+          @upload-clicked="() => uploadSchedule(item)" />
       </template>
     </div>
   </div>
