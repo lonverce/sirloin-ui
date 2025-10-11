@@ -14,7 +14,7 @@
     "type-check": "vue-tsc --build",
     "lint": "eslint . --fix",
     "format": "prettier --write src/",
-    "api:generate": "node scripts/generate-api.ts"
+    "api:generate": "node scripts/generate-api.js"
   },
   "dependencies": {
     "@mdi/font": "^7.4.47",

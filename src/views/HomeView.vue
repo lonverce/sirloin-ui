@@ -1,59 +1,26 @@
 <script setup lang="ts">
-import { ref, h } from 'vue'
+import { ref, h, onMounted } from 'vue'
 import { apiClient } from '@/api'
 import type { SirloinArrangementListDto } from '@/api/generated/userApi'
 import { useDrawerStore } from '@/stores/drawer'
 import ArrangementDetail from '@/components/ArrangementDetail.vue'
+import ArrangementCard from '@/components/ArrangementCard.vue'
 
 const drawerStore = useDrawerStore()
 const arrangements = ref<SirloinArrangementListDto[]>([]) // 这里可以替换为实际的班表数据
-const page = ref(1)
-const itemsPerPage = ref(5)
-type Header = {
-  title: string
-  key: string
-  align?: 'start' | 'end' | 'center'
-  sortable: boolean
-  width?: string
-  minWidth?: string,
-  fixed?: boolean
-}
-
-const headers = ref<Header[]>([
-  { title: '名称', key: 'store', align: 'start', sortable: false, width: '400px', minWidth: '200px' },
-  { title: '配置创建时间', key: 'creationTime', align: 'start', sortable: false, width: '250px', minWidth: '170px' },
-  {
-    title: '配置最后更新',
-    key: 'lastModificationTime',
-    align: 'start',
-    sortable: false,
-    width: '250px',
-    minWidth: '170px'
-  },
-  { title: '操作', key: 'actions', align: 'start', minWidth: '150px', sortable: false },
-])
-
 const loading = ref(true)
-const totalItems = ref(0)
 
-async function loadItems({
-  page,
-  itemsPerPage,
-}: {
-  page: number
-  itemsPerPage: number
-  sortBy?: string
-}) {
+onMounted(async () => {
+  await loadItems()
+})
+
+async function loadItems() {
   loading.value = true
 
   try {
-    const pageResult = await apiClient.userApi.getArrangements({
-      SkipCount: (page - 1) * itemsPerPage,
-      MaxResultCount: itemsPerPage,
-    })
+    const allItems = await apiClient.userApi.getArrangements()
 
-    arrangements.value = pageResult.items!
-    totalItems.value = pageResult.totalCount!
+    arrangements.value = allItems!
   } finally {
     loading.value = false
   }
@@ -72,7 +39,7 @@ async function reloadArrangements() {
 }
 
 async function refreshCurrentArrangements() {
-  await loadItems({ page: page.value, itemsPerPage: itemsPerPage.value })
+  await loadItems()
 }
 
 function editArrangement(id: string) {
@@ -89,78 +56,45 @@ function editArrangement(id: string) {
   }))
 }
 
-async function deleteArrangement(id: string) {
-  loading.value = true
-  try{
-    await apiClient.userApi.deleteArrangementsById(id)
-  }
-  finally {
-    loading.value = false
-  }
-  await refreshCurrentArrangements()
-}
 </script>
 
 <template>
-  <v-layout>
-    <v-main>
-      <v-data-table-server v-model:items-per-page="itemsPerPage" :headers="headers" :page="page" :items="arrangements"
-        :items-length="totalItems" :hide-default-footer="arrangements.length < 5" :loading="loading" item-value="id"
-        @update:options="loadItems">
-        <template v-slot:top>
-          <v-toolbar flat>
-            <v-toolbar-title>
-              <span>我的门店</span>
-            </v-toolbar-title>
-            <v-btn class="me-2" prepend-icon="mdi-cloud-sync-outline" text="一键同步" @click="reloadArrangements"
-              :loading="loading" color="primary">
-            </v-btn>
-          </v-toolbar>
-        </template>
-        <template v-slot:item="{ item }">
-          <tr>
-            <td class="text-start text-truncated font-weight-bold">
-              {{ item.brand }}-{{ item.storeName }}
-            </td>
+  <div class="home-container">
+    <v-card variant="tonal" color="transparent">
+      <template #title>
+        <div class="text-h5 text-primary">我的门店</div>
+      </template>
+      <template #append>
+        <v-btn prepend-icon="mdi-cloud-sync-outline" text="一键同步" @click="reloadArrangements" :loading="loading"
+          variant="flat" color="secondary">
+        </v-btn>
+      </template>
+    </v-card>
 
-            <td class="text-start">{{ new Date(item.creationTime).toLocaleString() }}</td>
-            <td class="text-start" v-if="item.lastModificationTime">
-              {{ new Date(item.lastModificationTime).toLocaleString() }}
-            </td>
-            <td class="text-start" v-else>--</td>
-            <td class="text-start">
-              <div class="d-flex ga-4 align-center">
-                <a class="cursor-pointer" @click="editArrangement(item.id!)">排班配置</a>
-                <a v-if="!item.disabled" class="cursor-pointer text-error" @click="deleteArrangement(item.id!)">删除</a>
-              </div>
-            </td>
-          </tr>
-        </template>
-        <template v-slot:no-data>
-          <v-alert type="warning" variant="outlined" width="300px" class="mx-auto mt-4">
-            您当前没有任何门店。请点击右上方的按钮“一键同步”你的门店。
-          </v-alert>
-        </template>
-      </v-data-table-server>
-    </v-main>
-  </v-layout>
+    <v-divider class="my-4"></v-divider>
+
+    <div class="d-flex flex-wrap ga-2">
+      <template v-for="item in arrangements" :key="item.id">
+        <ArrangementCard :arrangement="item" @edit-clicked="editArrangement" />
+      </template>
+    </div>
+  </div>
 </template>
 
 <style scoped>
-.home-container {
-  width: 100%;
-  max-width: none;
-}
+.home-container {}
 
 /* 桌面端优化 */
 @media (min-width: 1024px) {
-  .welcome-banner .v-card-title {
-    font-size: 2.5rem !important;
+  .home-container {
+    margin: 0rem 2rem;
   }
+}
 
-  .welcome-banner .v-card-text {
-    max-width: 800px;
-    margin: 0 auto;
+/* 桌面端优化 */
+@media (min-width: 1800px) {
+  .home-container {
+    margin: 0rem 10rem;
   }
 }
 </style>

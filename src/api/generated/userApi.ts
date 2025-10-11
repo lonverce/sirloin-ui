@@ -243,12 +243,6 @@ export interface SirloinVerifyingSessionDto {
   status?: SirloinSessionsSirloinSessionStatus;
 }
 
-export interface VoloAbpApplicationDtosPagedResultDto1SirloinArrangementListDtoSirloinApplicationContractsVersion0100CultureNeutralPublicKeyTokenNull {
-  items?: SirloinArrangementListDto[] | null;
-  /** @format int64 */
-  totalCount?: number;
-}
-
 import type {
   AxiosInstance,
   AxiosRequestConfig,
@@ -521,31 +515,10 @@ export class UserApi<
      * @request GET:/user-api/arrangements
      * @secure
      */
-    getArrangements: (
-      query?: {
-        Disabled?: boolean;
-        /**
-         * @format int32
-         * @min 1
-         * @max 2147483647
-         */
-        MaxResultCount?: number;
-        /**
-         * @format int32
-         * @min 0
-         * @max 2147483647
-         */
-        SkipCount?: number;
-      },
-      params: RequestParams = {},
-    ) =>
-      this.request<
-        VoloAbpApplicationDtosPagedResultDto1SirloinArrangementListDtoSirloinApplicationContractsVersion0100CultureNeutralPublicKeyTokenNull,
-        any
-      >({
+    getArrangements: (params: RequestParams = {}) =>
+      this.request<SirloinArrangementListDto[], any>({
         path: `/user-api/arrangements`,
         method: "GET",
-        query: query,
         secure: true,
         format: "json",
         ...params,

@@ -21,7 +21,7 @@
           <div v-if="arrangement" class="d-flex flex-column ga-8">
             <div>
               <v-chip prepend-icon="mdi-home" color="primary">{{ `${arrangement.brand}-${arrangement.storeName}`
-                }}</v-chip>
+              }}</v-chip>
             </div>
 
             <!-- 自定义班次 -->
@@ -30,7 +30,6 @@
                 {
                   title: '定义项',
                   key: 'name',
-                  sortable: false,
                   align: 'start',
                   width: '95px',
                   maxWidth: '120px',
@@ -39,18 +38,16 @@
                 {
                   title: '系统班次',
                   key: 'baseItem',
-                  sortable: false,
                   align: 'start',
                 },
-                { title: '附加工时', key: 'supportAutoAdd', sortable: false, align: 'start' },
+                { title: '加班', key: 'supportAutoAdd', align: 'start', minWidth: '70px' },
                 {
                   title: '操作',
                   key: 'actions',
-                  sortable: false,
                   align: 'start',
                   width: '142px',
                 },
-              ]" :items="mapItemModels">
+              ]" :items="mapItemModels" :disable-sort="true">
                 <template v-slot:no-data>
                   <v-alert type="info" variant="outlined" width="300px" class="mx-auto mt-4">
                     当前还没有任何自定义班次。请点击右上方的“添加”按钮，添加自定义班次。
@@ -219,7 +216,7 @@
                     <v-toolbar-title class="text-body-1"> 自定义休假 </v-toolbar-title>
                     <v-dialog width="400" height="250" :persistent="false">
                       <template #activator="{ props }">
-                        <v-btn class="me-1" prepend-icon="mdi-plus" text="添加" v-bind="props">
+                        <v-btn class="me-1" prepend-icon="mdi-plus" text="添加" v-bind="props" size="small">
                         </v-btn>
                       </template>
                       <template #default="{ isActive }">

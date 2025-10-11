@@ -1,20 +1,20 @@
-import { generateApi } from 'swagger-typescript-api';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import { generateApi } from 'swagger-typescript-api'
+import path from 'path'
+import { fileURLToPath } from 'url'
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const __filename = fileURLToPath(import.meta.url)
+const __dirname = path.dirname(__filename)
 
 // 项目根目录
-const projectRoot = path.resolve(__dirname, '..');
-const outputDir = path.join(projectRoot, 'src', 'api', 'generated');
-console.log(`Generate API to : ${outputDir}`);
+const projectRoot = path.resolve(__dirname, '..')
+const outputDir = path.join(projectRoot, 'src', 'api', 'generated')
+console.log(`Generate API to : ${outputDir}`)
 
 // ensure output directory exists
-import fs from 'fs';
+import fs from 'fs'
 if (!fs.existsSync(outputDir)) {
-  fs.mkdirSync(outputDir, { recursive: true });
-  console.log(`Created output directory: ${outputDir}`);
+  fs.mkdirSync(outputDir, { recursive: true })
+  console.log(`Created output directory: ${outputDir}`)
 }
 
 generateApi({
@@ -58,7 +58,7 @@ generateApi({
       const resourceSegments = segments.slice(1).filter((s) => !rawPath.includes(`{${s}}`))
 
       // 简单判断动作（可按需扩展更复杂逻辑）
-      const verbMap : Record<string, string> = {
+      const verbMap = {
         get: 'get',
         post: 'create',
         put: 'update',
@@ -73,9 +73,7 @@ generateApi({
         const last = segments[segments.length - 1]
         if (!rawPath.includes(`{${last}}`)) {
           return (
-            'add' +
-            capitalize(resourceSegments.slice(0, 1).join('')) +
-            singular(capitalize(last))
+            'add' + capitalize(resourceSegments.slice(0, 1).join('')) + singular(capitalize(last))
           )
         }
       }
@@ -102,27 +100,26 @@ generateApi({
       // 已在通用逻辑覆盖
 
       return verb + core + byPart
-    }
-  }
-});
+    },
+  },
+})
 
-function capitalize(str: string): string {
-  if (!str) return '';
-  return str.charAt(0).toUpperCase() + str.slice(1);
+function capitalize(str) {
+  if (!str) return ''
+  return str.charAt(0).toUpperCase() + str.slice(1)
 }
 
-function singular(word: string): string {
+function singular(word) {
   // Very basic English plural to singular conversion
-  if (!word) return word;
+  if (!word) return word
   if (word.endsWith('ies')) {
-    return word.slice(0, -3) + 'y';
+    return word.slice(0, -3) + 'y'
   }
   if (word.endsWith('ses') || word.endsWith('xes') || word.endsWith('zes')) {
-    return word.slice(0, -2);
+    return word.slice(0, -2)
   }
   if (word.endsWith('s') && !word.endsWith('ss')) {
-    return word.slice(0, -1);
+    return word.slice(0, -1)
   }
-  return word;
+  return word
 }
-

@@ -107,7 +107,8 @@ onMounted(() => {
     </v-main>
 
     <!-- 底部（仅在登录后显示） -->
-    <v-footer v-if="isAuthenticated" color="grey-lighten-5" class="text-center" app height="60">
+    <v-footer v-if="isAuthenticated" class="d-flex justify-center" app height="60"
+      style="background-color: rgba(81, 69, 246, 0.05);">
       <div class="py-3">
         <span class="text-body-2 text-medium-emphasis">
           &copy; {{ new Date().getFullYear() }} —
@@ -126,6 +127,7 @@ onMounted(() => {
   /* 减去顶部导航栏和底部的高度 */
   padding: 24px;
   max-width: none !important;
+  background-color: rgba(81, 69, 246, 0.05);
 }
 
 /* 登录页面时不需要内边距 */
