@@ -6,15 +6,52 @@
       </v-btn>
     </template>
     <template #default>
-      <v-form ref="form">
-        <div class="d-flex flex-column ga-8">
-          <div>
-            <v-chip prepend-icon="mdi-home" color="primary">{{ `${arrangement.brand}-${arrangement.storeName}`
-            }}</v-chip>
-          </div>
-          <div>
+      <v-form ref="form" @submit.prevent="handleSubmit">
+        <div class="d-flex flex-column ga-4">
+          <StoreInfoChips :model-value="arrangement" class="pb-4" />
 
-          </div>
+          <v-select
+            label="排班月份"
+            v-model="selectedMonth"
+            :items="arrangingMonths"
+            item-title="title"
+            item-value="value"
+            prepend-icon="mdi-calendar"
+            required
+            :rules="[(v) => !!v || '请选择排班月份']"
+            :loading="loading"
+          />
+
+          <v-file-input
+            label="排班文件"
+            v-model="excelFile"
+            prepend-icon="mdi-file-excel"
+            accept=".xlsx,.xls"
+            :rules="[checkFileAvailable]"
+            @update:model-value="handleFileChanged"
+            outlined
+            required
+            :loading="loading"
+          ></v-file-input>
+
+          <v-select
+            label="排班表"
+            v-model="sheetInfo.selectedSheet"
+            :items="sheetInfo.sheetNames"
+            prepend-icon="mdi-table"
+            :loading="loading"
+            required
+            :rules="[(v) => !!v || '请选择排班表']"
+            :disabled="!sheetInfo.canSelectSheet"
+          >
+          </v-select>
+
+          <v-btn
+            color="success"
+            :loading="loading"
+            type="submit">
+            开始上传
+          </v-btn>
         </div>
       </v-form>
     </template>
@@ -22,13 +59,16 @@
 </template>
 
 <script lang="ts" setup>
-import DrawerView from './DrawerView.vue';
-import { ref } from 'vue'
-import type {
-  SirloinArrangementListDto
-} from '@/api/generated/userApi'
+import DrawerView from './DrawerView.vue'
+import { computed, onMounted, ref } from 'vue'
+import readXlsxFile from 'read-excel-file'
+import { readSheetNames } from 'read-excel-file'
+import StoreInfoChips from './StoreInfoChips.vue'
+import type { SirloinArrangementListDto, SirloinStaffWorkScheduleDto, SirloinWorkScheduleItemDto } from '@/api/generated/userApi'
+import { apiClient } from '@/api'
+import {readWorkingSchedule} from '@/utils/LorealWorkingSchedule'
 
-defineProps<{
+const props = defineProps<{
   arrangement: SirloinArrangementListDto
 }>()
 
@@ -38,5 +78,176 @@ const emit = defineEmits<{
   (e: 'close', b: boolean): void
 }>()
 
+const excelFile = ref(null)
+const loading = ref(false)
+const sheetInfo = ref<{
+  sheetNames: string[]
+  selectedSheet?: string
+  canSelectSheet: boolean
+}>({
+  sheetNames: [],
+  canSelectSheet: false,
+})
+
+const arrangingMonths = computed(() => {
+  const { firstMonth, secondMonth } = generateTwoMonths()
+  return [createItemForSelect(firstMonth), createItemForSelect(secondMonth)]
+})
+
+const selectedMonth = ref<Date>()
+
 const form = ref()
+
+onMounted(() => {
+  // 默认选择第一个月份
+  const arrangingMonthsValue = arrangingMonths.value
+  if (arrangingMonthsValue.length > 0) {
+    selectedMonth.value = arrangingMonthsValue[0]!.value
+  }
+})
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function checkFileAvailable(file: any) {
+  if (!file) {
+    return '请选择文件'
+  }
+
+  loading.value = true
+  try {
+    // 获取所有工作表信息
+    const sheetNames = await readSheetNames(file)
+
+    if (sheetNames.length === 0) {
+      return '此文件中没有找到工作表'
+    }
+
+    return true
+  } catch (error) {
+    console.error('readSheetNames error', error)
+    return '无法读取文件，请选择正确的Excel文件'
+  } finally {
+    loading.value = false
+  }
+}
+
+async function handleFileChanged() {
+  console.log('file changed', excelFile.value)
+
+  const file = excelFile.value
+  if (!file) {
+    sheetInfo.value = {
+      sheetNames: [],
+      canSelectSheet: false,
+    }
+    return
+  }
+
+  loading.value = true
+  // 获取所有工作表信息
+  const sheetNames = await readSheetNames(file)
+
+  sheetInfo.value = {
+    sheetNames,
+    selectedSheet: sheetInfo.value.selectedSheet || sheetNames[0],
+    canSelectSheet: true,
+  }
+  loading.value = false
+}
+
+async function handleSubmit()
+{
+  if (!form.value) {
+    return
+  }
+
+  const validationResult = await form.value.validate()
+  if (!validationResult.valid) {
+    return
+  }
+
+  if(!selectedMonth.value) {
+    pageError.value = '请选择排班月份'
+    return
+  }
+
+  const year = selectedMonth.value.getFullYear()
+  const month = selectedMonth.value.getMonth() + 1
+
+  pageError.value = null
+  loading.value = true
+  try {
+    // 读取选中的工作表内容
+    const rows = await readXlsxFile(excelFile.value!, { sheet: sheetInfo.value.selectedSheet! })
+    console.log('读取到的行数', rows.length)
+
+    const currentArrangement = await apiClient.userApi.getArrangementsById(props.arrangement.id!)
+    const schedule = readWorkingSchedule(currentArrangement, year, month, rows)
+    console.log('解析得到的排班数据', schedule)
+
+    const personalSchedules = Object.entries(schedule.data).map(([staffId, calendarItems]) => ({
+      staffId,
+      items: calendarItems.map(c => {
+        if(c){
+          return {
+            baseItemId: c.baseItemId,
+            preOt: c.preOt,
+            postOt: c.postOt,
+          } as SirloinWorkScheduleItemDto
+        }else{
+          return null
+        }
+      }),
+    } as SirloinStaffWorkScheduleDto))
+
+    await apiClient.userApi.createSchedules({
+      Year: year,
+      Month: month,
+      StoreId: props.arrangement.storeId!,
+      Brand: props.arrangement.brand!,
+      PersonalSchedules: personalSchedules
+    })
+    console.log('上传排班成功')
+    emit('close', true)
+  }
+  catch (error) {
+    console.error('handleSubmit error', error)
+    pageError.value = error
+  } finally {
+    loading.value = false
+  }
+}
+
+/**
+ * 生成两个月份
+ * 如果今天日期 >= 23，则从下个月开始算起
+ * 否则从当月开始算起
+ */
+function generateTwoMonths(): { firstMonth: Date; secondMonth: Date } {
+  const today = new Date()
+  const currentDate = today.getDate()
+
+  let firstMonth: Date
+  let secondMonth: Date
+
+  // 如果今天日期 >= 23，从下个月开始
+  if (currentDate >= 23) {
+    firstMonth = new Date(today.getFullYear(), today.getMonth() + 1, 1)
+    secondMonth = new Date(today.getFullYear(), today.getMonth() + 2, 1)
+  } else {
+    // 否则从当月开始
+    firstMonth = new Date(today.getFullYear(), today.getMonth(), 1)
+    secondMonth = new Date(today.getFullYear(), today.getMonth() + 1, 1)
+  }
+
+  return { firstMonth, secondMonth }
+}
+
+function createItemForSelect(date: Date): { title: string; value: Date } {
+  const year = date.getFullYear()
+  const month = (date.getMonth() + 1).toString().padStart(2, '0')
+  return {
+    title: `${year}年${month}月`,
+    value: date,
+  }
+}
 </script>

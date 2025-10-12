@@ -66,6 +66,7 @@ export interface SirloinArrangementDto {
   offItems: SirloinOffItemDto[] | null;
   /** @format uuid */
   sirloinUserId: string;
+  staffs: SirloinStaffDto[] | null;
   storeId: string | null;
   storeName: string | null;
 }
@@ -81,14 +82,17 @@ export interface SirloinArrangementListDto {
   lastModificationTime?: string | null;
   /** @format uuid */
   sirloinUserId: string;
+  staffs: SirloinStaffDto[] | null;
   storeId: string | null;
   storeName: string | null;
 }
 
 export interface SirloinBaseItemDto {
+  externalId: string | null;
   from: string | null;
   /** @format uuid */
   id?: string;
+  isShared?: boolean;
   name: string | null;
   to: string | null;
 }
@@ -188,6 +192,16 @@ export type SirloinSessionsSirloinSessionCreateType = 0 | 1 | 2;
 /** @format int32 */
 export type SirloinSessionsSirloinSessionStatus = 0 | 1 | 2 | 3;
 
+export interface SirloinStaffDto {
+  id: string | null;
+  name: string | null;
+}
+
+export interface SirloinStaffWorkScheduleDto {
+  items: SirloinWorkScheduleItemDto[] | null;
+  staffId: string | null;
+}
+
 export interface SirloinUpdateArrangementRequest {
   mapItems:
     | (
@@ -241,6 +255,22 @@ export interface SirloinVerifyingSessionDto {
   /** @format uuid */
   id?: string;
   status?: SirloinSessionsSirloinSessionStatus;
+}
+
+export interface SirloinWorkScheduleItemDto {
+  baseItemId: string | null;
+  /**
+   * @format float
+   * @min 0.5
+   * @max 7.5
+   */
+  postOt?: number | null;
+  /**
+   * @format float
+   * @min 0.5
+   * @max 7.5
+   */
+  preOt?: number | null;
 }
 
 import type {
@@ -466,6 +496,42 @@ export class UserApi<
         secure: true,
         type: ContentType.Json,
         format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags WorkSchedule
+     * @name CreateSchedules
+     * @request POST:/user-api/schedules
+     * @secure
+     */
+    createSchedules: (
+      query: {
+        Brand: string;
+        /**
+         * @format int32
+         * @min 1
+         * @max 12
+         */
+        Month?: number;
+        PersonalSchedules: SirloinStaffWorkScheduleDto[];
+        StoreId: string;
+        /**
+         * @format int32
+         * @min 2025
+         * @max 2084
+         */
+        Year?: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<void, any>({
+        path: `/user-api/schedules`,
+        method: "POST",
+        query: query,
+        secure: true,
         ...params,
       }),
 

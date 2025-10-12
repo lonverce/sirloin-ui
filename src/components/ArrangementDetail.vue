@@ -13,10 +13,8 @@
     <template #default>
       <v-skeleton-loader :loading="isLoading" type="article">
         <div v-if="arrangement" class="d-flex flex-column ga-8">
-          <div>
-            <v-chip prepend-icon="mdi-home" color="primary">{{ `${arrangement.brand}-${arrangement.storeName}`
-              }}</v-chip>
-          </div>
+          <!-- 门店信息 -->
+          <StoreInfoChips :model-value="arrangement" class="pb-2"/>
 
           <!-- 自定义班次 -->
           <div>
@@ -293,6 +291,7 @@ import CreateOffItemView from './CreateOffItemView.vue'
 import BaseItemsFilterView from './BaseItemsFilterView.vue'
 import MapItemChipGroup from './MapItemChipGroup.vue'
 import DrawerView from './DrawerView.vue'
+import StoreInfoChips from './StoreInfoChips.vue'
 
 const props = defineProps<{
   arrangementId: string
