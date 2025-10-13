@@ -1,6 +1,11 @@
 import type { Row } from 'read-excel-file'
 
-import type { SirloinArrangementDto } from '@/api/generated/userApi'
+import type {
+  SirloinArrangementDto,
+  SirloinWorkScheduleItemDto,
+  SirloinUploadWorkScheduleRequest,
+  SirloinStaffWorkScheduleDto,
+} from '@/api/generated/userApi'
 
 export interface YslCalendarItem {
   baseItemId: string
@@ -19,10 +24,7 @@ export const readWorkingSchedule = function (
   month: number,
   rows: Row[],
   checkWeekday = true,
-): {
-  data: Record<string, (YslCalendarItem | null)[]>
-  offDays: Record<string, number[]>
-} {
+): SirloinUploadWorkScheduleRequest {
   const currentDay = new Date(year, month - 1, 1)
   const expectedTotalDays = getDaysInMonth(year, month)
 
@@ -71,10 +73,7 @@ export const readWorkingSchedule = function (
   let endRow = startRow
 
   // key: 员工Id
-  const data: Record<string, (YslCalendarItem | null)[]> = {}
-
-  // key: 员工Id
-  const offdayDic: Record<string, number[]> = {}
+  const data: SirloinStaffWorkScheduleDto[] = []
 
   const calendarItemMap = toCalendarItemMap(arrangement)
   const offItemSet = toOffItemSet(arrangement)
@@ -92,8 +91,7 @@ export const readWorkingSchedule = function (
       throw new Error(`无法识别的员工: ${staffName} (请确认该员工存在或重新同步门店数据)`)
     }
 
-    const list: (YslCalendarItem | null)[] = []
-    const offdayList: number[] = []
+    const list: SirloinWorkScheduleItemDto[] = []
 
     for (let i = 1; i <= expectedTotalDays; i++) {
       const config = (staffRow[i] ?? '').toString().trim()
@@ -104,8 +102,7 @@ export const readWorkingSchedule = function (
       }
 
       if (offItemSet.has(config)) {
-        list.push(null)
-        offdayList.push(i)
+        list.push(null!)
       } else {
         const workItem = calendarItemMap[config]
         if (workItem) {
@@ -118,15 +115,19 @@ export const readWorkingSchedule = function (
       }
     }
 
-    data[staff.id!] = list
-    offdayDic[staff.id!] = offdayList
-
+    data.push({
+      staffId: staff.id!,
+      items: [...list],
+    })
     endRow++
   }
 
   return {
-    data,
-    offDays: offdayDic,
+    year,
+    month,
+    storeId: arrangement.storeId!,
+    brand: arrangement.brand!,
+    personalSchedules: data,
   }
 }
 
@@ -155,8 +156,10 @@ function toExcelColumnName(rowIndex: number, colIndex: number): string {
   return `${name}${rowIndex + 1}`
 }
 
-function toCalendarItemMap(arrangement: SirloinArrangementDto): Record<string, YslCalendarItem> {
-  const map: Record<string, YslCalendarItem> = {}
+function toCalendarItemMap(
+  arrangement: SirloinArrangementDto,
+): Record<string, SirloinWorkScheduleItemDto> {
+  const map: Record<string, SirloinWorkScheduleItemDto> = {}
   const baseItemMap: Record<string, string> = {}
 
   arrangement.baseItems?.forEach((item) => {

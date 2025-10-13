@@ -1,59 +1,62 @@
 <template>
   <DrawerView page-title="上传排班" :error="pageError">
     <template v-slot:prepend>
-      <v-btn @click="emit('close', false)" icon>
+      <v-btn @click="emit('close', !!uploadResponse)" icon :loading="loading">
         <v-icon>mdi-chevron-left</v-icon>
       </v-btn>
     </template>
-    <template #default>
+    <template v-if="!uploadResponse" #default>
       <v-form ref="form" @submit.prevent="handleSubmit">
         <div class="d-flex flex-column ga-4">
           <StoreInfoChips :model-value="arrangement" class="pb-4" />
 
-          <v-select
-            label="排班月份"
-            v-model="selectedMonth"
-            :items="arrangingMonths"
-            item-title="title"
-            item-value="value"
-            prepend-icon="mdi-calendar"
-            required
-            :rules="[(v) => !!v || '请选择排班月份']"
-            :loading="loading"
-          />
+          <v-select label="排班月份" v-model="selectedMonth" :items="arrangingMonths" item-title="title" item-value="value"
+            prepend-icon="mdi-calendar" required :rules="[(v) => !!v || '请选择排班月份']" :loading="loading" />
 
-          <v-file-input
-            label="排班文件"
-            v-model="excelFile"
-            prepend-icon="mdi-file-excel"
-            accept=".xlsx,.xls"
-            :rules="[checkFileAvailable]"
-            @update:model-value="handleFileChanged"
-            outlined
-            required
-            :loading="loading"
-          ></v-file-input>
+          <v-file-input label="排班文件" v-model="excelFile" prepend-icon="mdi-file-excel" accept=".xlsx,.xls"
+            :rules="[checkFileAvailable]" @update:model-value="handleFileChanged" outlined required
+            :loading="loading"></v-file-input>
 
-          <v-select
-            label="排班表"
-            v-model="sheetInfo.selectedSheet"
-            :items="sheetInfo.sheetNames"
-            prepend-icon="mdi-table"
-            :loading="loading"
-            required
-            :rules="[(v) => !!v || '请选择排班表']"
-            :disabled="!sheetInfo.canSelectSheet"
-          >
+          <v-select label="排班表" v-model="sheetInfo.selectedSheet" :items="sheetInfo.sheetNames" prepend-icon="mdi-table"
+            :loading="loading" required :rules="[(v) => !!v || '请选择排班表']" :disabled="!sheetInfo.canSelectSheet">
           </v-select>
 
-          <v-btn
-            color="success"
-            :loading="loading"
-            type="submit">
+          <v-btn color="success" :loading="loading" type="submit">
             开始上传
           </v-btn>
         </div>
       </v-form>
+    </template>
+    <template v-else #default>
+      <v-empty-state icon="$success">
+        <template v-slot:media>
+          <v-icon color="success"></v-icon>
+        </template>
+
+        <template v-slot:headline>
+          <div class="text-h5">
+            上传成功
+          </div>
+        </template>
+
+        <template v-slot:title>
+          <div class="text-body-1">
+            {{ uploadResponse?.storeName }}第{{ uploadResponse?.saveCount }}次上传
+          </div>
+        </template>
+
+        <template v-slot:text>
+          <div class="text-medium-emphasis text-caption">
+            排班已成功上传到中智系统中，您可以在中智系统中校对排班信息。
+          </div>
+        </template>
+
+        <template v-slot:actions>
+          <v-btn variant="tonal" @click="emit('close', true)">
+            返回
+          </v-btn>
+        </template>
+      </v-empty-state>
     </template>
   </DrawerView>
 </template>
@@ -64,9 +67,9 @@ import { computed, onMounted, ref } from 'vue'
 import readXlsxFile from 'read-excel-file'
 import { readSheetNames } from 'read-excel-file'
 import StoreInfoChips from './StoreInfoChips.vue'
-import type { SirloinArrangementListDto, SirloinStaffWorkScheduleDto, SirloinWorkScheduleItemDto } from '@/api/generated/userApi'
+import type { SirloinArrangementListDto, SirloinUploadWorkScheduleResponse } from '@/api/generated/userApi'
 import { apiClient } from '@/api'
-import {readWorkingSchedule} from '@/utils/LorealWorkingSchedule'
+import { readWorkingSchedule } from '@/utils/LorealWorkingSchedule'
 
 const props = defineProps<{
   arrangement: SirloinArrangementListDto
@@ -80,6 +83,7 @@ const emit = defineEmits<{
 
 const excelFile = ref(null)
 const loading = ref(false)
+const uploadResponse = ref<SirloinUploadWorkScheduleResponse | undefined>()
 const sheetInfo = ref<{
   sheetNames: string[]
   selectedSheet?: string
@@ -154,8 +158,7 @@ async function handleFileChanged() {
   loading.value = false
 }
 
-async function handleSubmit()
-{
+async function handleSubmit() {
   if (!form.value) {
     return
   }
@@ -165,7 +168,7 @@ async function handleSubmit()
     return
   }
 
-  if(!selectedMonth.value) {
+  if (!selectedMonth.value) {
     pageError.value = '请选择排班月份'
     return
   }
@@ -184,30 +187,7 @@ async function handleSubmit()
     const schedule = readWorkingSchedule(currentArrangement, year, month, rows)
     console.log('解析得到的排班数据', schedule)
 
-    const personalSchedules = Object.entries(schedule.data).map(([staffId, calendarItems]) => ({
-      staffId,
-      items: calendarItems.map(c => {
-        if(c){
-          return {
-            baseItemId: c.baseItemId,
-            preOt: c.preOt,
-            postOt: c.postOt,
-          } as SirloinWorkScheduleItemDto
-        }else{
-          return null
-        }
-      }),
-    } as SirloinStaffWorkScheduleDto))
-
-    await apiClient.userApi.createSchedules({
-      Year: year,
-      Month: month,
-      StoreId: props.arrangement.storeId!,
-      Brand: props.arrangement.brand!,
-      PersonalSchedules: personalSchedules
-    })
-    console.log('上传排班成功')
-    emit('close', true)
+    uploadResponse.value = await apiClient.userApi.createSchedules(schedule)
   }
   catch (error) {
     console.error('handleSubmit error', error)

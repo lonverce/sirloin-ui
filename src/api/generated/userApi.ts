@@ -225,6 +225,30 @@ export type SirloinUpdateMapItemDto = BaseSirloinUpsertMapItemDto & {
   id: string;
 };
 
+export interface SirloinUploadWorkScheduleRequest {
+  brand: string | null;
+  /**
+   * @format int32
+   * @min 1
+   * @max 12
+   */
+  month?: number;
+  personalSchedules: SirloinStaffWorkScheduleDto[] | null;
+  storeId: string | null;
+  /**
+   * @format int32
+   * @min 2025
+   * @max 2084
+   */
+  year?: number;
+}
+
+export interface SirloinUploadWorkScheduleResponse {
+  /** @format int32 */
+  saveCount?: number;
+  storeName: string | null;
+}
+
 export type SirloinUpsertMapItemDto = BaseSirloinUpsertMapItemDto &
   (
     | BaseSirloinUpsertMapItemDtoTypeMapping<"update", SirloinUpdateMapItemDto>
@@ -508,30 +532,16 @@ export class UserApi<
      * @secure
      */
     createSchedules: (
-      query: {
-        Brand: string;
-        /**
-         * @format int32
-         * @min 1
-         * @max 12
-         */
-        Month?: number;
-        PersonalSchedules: SirloinStaffWorkScheduleDto[];
-        StoreId: string;
-        /**
-         * @format int32
-         * @min 2025
-         * @max 2084
-         */
-        Year?: number;
-      },
+      data: SirloinUploadWorkScheduleRequest,
       params: RequestParams = {},
     ) =>
-      this.request<void, any>({
+      this.request<SirloinUploadWorkScheduleResponse, any>({
         path: `/user-api/schedules`,
         method: "POST",
-        query: query,
+        body: data,
         secure: true,
+        type: ContentType.Json,
+        format: "json",
         ...params,
       }),
 

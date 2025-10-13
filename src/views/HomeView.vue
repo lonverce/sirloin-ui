@@ -61,7 +61,6 @@ function uploadSchedule(item: SirloinArrangementListDto) {
     arrangement: item, onClose: async (success: boolean) => {
       if (success) {
         console.log('成功上传排班')
-        await refreshCurrentArrangements()
       }
       else {
         console.log('取消上传排班')
