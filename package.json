@@ -8,13 +8,16 @@
   },
   "scripts": {
     "dev": "vite",
+    "prod": "vite --mode production",
     "build": "run-p type-check \"build-only {@}\" --",
     "preview": "vite preview",
     "build-only": "vite build",
+    "build-production": "vite build --mode production",
     "type-check": "vue-tsc --build",
     "lint": "eslint . --fix",
     "format": "prettier --write src/",
-    "api:generate": "node scripts/generate-api.js"
+    "api:generate": "node scripts/generate-api.js",
+    "deploy:oss": "npm run build && echo 'TODO: upload dist to OSS (configure ossutil or SDK)'"
   },
   "dependencies": {
     "@mdi/font": "^7.4.47",

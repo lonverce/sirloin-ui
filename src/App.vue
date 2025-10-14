@@ -11,8 +11,7 @@ const drawerStore = useDrawerStore()
 
 // 导航菜单
 const navigation = ref([
-  { text: '首页', to: '/', icon: 'mdi-home' },
-  { text: '关于', to: '/about', icon: 'mdi-information' }
+  { text: '首页', to: '/', icon: 'mdi-home' }
 ])
 
 // 用户菜单
