@@ -200,6 +200,7 @@ export interface SirloinStaffDto {
 export interface SirloinStaffWorkScheduleDto {
   items: SirloinWorkScheduleItemDto[] | null;
   staffId: string | null;
+  staffName: string | null;
 }
 
 export interface SirloinUpdateArrangementRequest {
@@ -247,6 +248,7 @@ export interface SirloinUploadWorkScheduleResponse {
   /** @format int32 */
   saveCount?: number;
   storeName: string | null;
+  useStaffAccount: string | null;
 }
 
 export type SirloinUpsertMapItemDto = BaseSirloinUpsertMapItemDto &

@@ -86,11 +86,15 @@ function uploadSchedule(item: SirloinArrangementListDto) {
 
     <v-divider class="my-4"></v-divider>
 
-    <div class="d-flex flex-wrap ga-2">
+    <div v-if="arrangements && arrangements.length > 0" class="d-flex flex-wrap ga-2">
       <template v-for="item in arrangements" :key="item.id">
         <ArrangementCard :arrangement="item" @edit-clicked="editArrangement"
           @upload-clicked="() => uploadSchedule(item)" />
       </template>
+    </div>
+    <div v-else>
+      <v-empty-state icon="mdi-magnify" text="如果您在中智平台上拥有门店数据，请点击上方的“一键同步”按钮进行同步。" title="您没有任何门店数据">
+      </v-empty-state>
     </div>
   </div>
 </template>

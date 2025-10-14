@@ -14,7 +14,7 @@
       <v-skeleton-loader :loading="isLoading" type="article">
         <div v-if="arrangement" class="d-flex flex-column ga-8">
           <!-- 门店信息 -->
-          <StoreInfoChips :model-value="arrangement" class="pb-2"/>
+          <StoreInfoChips :model-value="arrangement" class="pb-2" />
 
           <!-- 自定义班次 -->
           <div>
@@ -41,9 +41,8 @@
               },
             ]" :items="mapItemModels" :disable-sort="true">
               <template v-slot:no-data>
-                <v-alert type="info" variant="outlined" width="300px" class="mx-auto mt-4">
-                  当前还没有任何自定义班次。请点击右上方的“添加”按钮，添加自定义班次。
-                </v-alert>
+                <v-empty-state icon="mdi-magnify" size="50" text="请点击右上方的“添加”按钮，添加自定义班次。" title="没有任何自定义班次">
+                </v-empty-state>
               </template>
               <template v-slot:top>
                 <v-toolbar flat density="compact">
@@ -199,9 +198,8 @@
               { title: '操作', key: 'action', sortable: false, align: 'start', width: '142px' },
             ]" density="compact" :items="offItemModels">
               <template v-slot:no-data>
-                <v-alert type="info" variant="outlined" width="300px" class="mx-auto mt-4">
-                  当前还没有任何自定义休假项。请点击右上方的“添加”按钮，添加自定义休假项。
-                </v-alert>
+                <v-empty-state icon="mdi-magnify" size="50" text="请点击右上方的“添加”按钮，添加自定义休假项。" title="没有任何自定义休假项">
+                </v-empty-state>
               </template>
               <template v-slot:top>
                 <v-toolbar flat density="compact">
@@ -269,6 +267,26 @@
             </v-data-table>
             <v-divider></v-divider>
           </div>
+          <v-spacer></v-spacer>
+
+          <v-dialog width="400">
+            <template #activator="{ props }">
+              <v-btn variant="text" color="error" v-bind="props">删除这份配置</v-btn>
+            </template>
+            <template #default="{ isActive }">
+              <v-card :elevation="1">
+                <v-card-title class="text-h6">删除配置</v-card-title>
+                <v-card-text>
+                  确认删除这份配置？此操作不可撤销。
+                </v-card-text>
+                <v-card-actions>
+                  <v-spacer></v-spacer>
+                  <v-btn text @click="isActive.value = false">取消</v-btn>
+                  <v-btn text color="error" @click="deleteArrangement">确认删除</v-btn>
+                </v-card-actions>
+              </v-card>
+            </template>
+          </v-dialog>
         </div>
       </v-skeleton-loader>
     </template>
@@ -390,6 +408,24 @@ function checkOffItemName(name: string): boolean | string {
     return '名称已存在'
   }
   return true
+}
+
+async function deleteArrangement() {
+  if (!arrangement.value) return
+
+  isLoading.value = true
+  pageError.value = null
+
+  try {
+    await apiClient.userApi.deleteArrangementsById(arrangement.value.id!)
+  } catch (error) {
+    pageError.value = error
+    return
+  } finally {
+    isLoading.value = false
+  }
+
+  emit('close', true)
 }
 
 async function saveArrangement() {

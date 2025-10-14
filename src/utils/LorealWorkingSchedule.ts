@@ -117,6 +117,7 @@ export const readWorkingSchedule = function (
 
     data.push({
       staffId: staff.id!,
+      staffName: staff.name!,
       items: [...list],
     })
     endRow++

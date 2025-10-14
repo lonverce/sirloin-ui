@@ -47,7 +47,9 @@
 
         <template v-slot:text>
           <div class="text-medium-emphasis text-caption">
-            排班已成功上传到中智系统中，您可以在中智系统中校对排班信息。
+            排班已成功上传到中智系统(<a
+              :href="`https://dearhomie.lorealchina.com/roster/user/login?cid=${uploadResponse?.useStaffAccount}`"
+              target="_blank">点击查看)</a>，您可以跳转访问以校对排班信息。
           </div>
         </template>
 
@@ -152,7 +154,6 @@ async function handleFileChanged() {
 
   sheetInfo.value = {
     sheetNames,
-    selectedSheet: sheetInfo.value.selectedSheet || sheetNames[0],
     canSelectSheet: true,
   }
   loading.value = false
