@@ -10,7 +10,7 @@
                 {{ needsVerification ? '验证邮箱' : '用户登录' }}
               </h1>
               <p class="text-body-1 text-medium-emphasis">
-                {{ needsVerification ? '请输入您收到的验证码' : '欢迎使用 Sirloin 系统' }}
+                {{ needsVerification ? '请输入您收到的验证码' : `欢迎使用${appName}` }}
               </p>
             </div>
           </v-card-title>
@@ -51,9 +51,13 @@
               </div>
 
               <v-form ref="verifyForm" @submit.prevent="handleVerifyCode" class="verify-form">
-                <v-text-field v-model="verifyCode" label="验证码" variant="outlined" :rules="verifyCodeRules"
+                <!-- <v-text-field v-model="verifyCode" label="验证码" variant="outlined" :rules="verifyCodeRules"
                   :disabled="authStore.isLoading" prepend-inner-icon="mdi-shield-key"
-                  class="mb-6 verification-code-input" maxlength="6" size="large" required placeholder="请输入6位验证码" />
+                  class="mb-6 verification-code-input" maxlength="6" size="large" required placeholder="请输入6位验证码" /> -->
+
+                <v-otp-input v-model="verifyCode" label="验证码" autofocus :rules="verifyCodeRules"
+                  :disabled="authStore.isLoading" prepend-inner-icon="mdi-shield-key" class="mb-6"
+                  required></v-otp-input>
 
                 <v-row class="mb-4">
                   <v-col cols="5">
@@ -65,8 +69,8 @@
                   </v-col>
                   <v-col cols="7">
                     <v-btn type="submit" color="primary" size="x-large" block :loading="authStore.isLoading"
-                      :disabled="!verifyCodeRules.every(r => r(verifyCode) === true)" class="text-none font-weight-medium"
-                      elevation="2">
+                      :disabled="!verifyCodeRules.every(r => r(verifyCode) === true)"
+                      class="text-none font-weight-medium" elevation="2">
                       <v-icon left>mdi-check</v-icon>
                       验证登录
                     </v-btn>
@@ -95,11 +99,7 @@
           <!-- 底部信息 -->
           <v-card-actions class="pa-6 pt-0">
             <v-spacer></v-spacer>
-            <div class="text-center">
-              <p class="text-body-2 text-medium-emphasis">
-                Powered by <strong>Sirloin System</strong>
-              </p>
-            </div>
+            <SiteClaims />
             <v-spacer></v-spacer>
           </v-card-actions>
         </v-card>
@@ -114,6 +114,8 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { BusinessError } from '@/api/apiClient'
 import type { SirloinSessionVerifyFailedResult } from '@/api/generated/userApi'
+import SiteClaims from '@/components/SiteClaims.vue'
+const appName = import.meta.env.VITE_APP_NAME || 'Sirloin'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -194,13 +196,13 @@ const handleSendCode = async () => {
   try {
     await authStore.createSession(emailAddress.value)
   } catch (error) {
-    if(error instanceof BusinessError){
+    if (error instanceof BusinessError) {
       errorMessage.value = error.errorMessage
     }
-    else if(error instanceof Error){
+    else if (error instanceof Error) {
       errorMessage.value = error.message
     }
-    else{
+    else {
       errorMessage.value = '请求异常'
     }
   }
@@ -222,26 +224,26 @@ const handleVerifyCode = async () => {
       // 登录成功，跳转到首页
       router.push('/')
     }
-    else if(result.success == 'false'){
+    else if (result.success == 'false') {
       const failedResult = result as SirloinSessionVerifyFailedResult
-      if(failedResult.allowRetryCount! > 0){
+      if (failedResult.allowRetryCount! > 0) {
         errorMessage.value = `验证码错误，剩余可重试次数：${failedResult.allowRetryCount}`
       }
-      else{
+      else {
         handleBackToEmail()
       }
     }
-    else{
+    else {
       errorMessage.value = `无法识别的响应结果, success=${result.success}`
     }
   } catch (error) {
-    if(error instanceof BusinessError){
+    if (error instanceof BusinessError) {
       errorMessage.value = error.errorMessage
     }
-    else if(error instanceof Error){
+    else if (error instanceof Error) {
       errorMessage.value = error.message
     }
-    else{
+    else {
       errorMessage.value = '请求异常'
     }
   }
@@ -297,17 +299,6 @@ onUnmounted(() => {
 
 .verify-form .v-text-field {
   margin-bottom: 16px;
-}
-
-.verification-code-input :deep(.v-input__control) {
-  text-align: center;
-}
-
-.verification-code-input :deep(.v-field__input) {
-  text-align: center;
-  letter-spacing: 4px;
-  font-size: 1.2em;
-  font-weight: 600;
 }
 
 .text-h3 {

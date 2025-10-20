@@ -47,47 +47,47 @@ export class ApiClient extends UserApi<string> {
     this.setSecurityData(token)
 
     this.instance.interceptors.response.use(
-        (response) => {
-          return response
-        },
-        (error) => {
-          console.error(
-            'Response Error:',
-            error.response?.status,
-            error.response?.data || error.message,
-          )
+      (response) => {
+        return response
+      },
+      (error) => {
+        console.error(
+          'Response Error:',
+          error.response?.status,
+          error.response?.data || error.message,
+        )
 
-          const response = error.response
+        const response = error.response
 
-          if (!response) {
-            // 网络错误或请求未发出
-            return Promise.reject(new Error('Network Error or No Response'))
-          }
+        if (!response) {
+          // 网络错误或请求未发出
+          return Promise.reject(new Error('未能请求到服务器，请检查网络连接。'))
+        }
 
-          // 处理通用错误
-          if (response.status === 401) {
-            // 未授权，可以在这里处理登录跳转
-            localStorage.removeItem('auth_token')
-            router.push({ name: 'login', query: { redirect: router.currentRoute.value.fullPath } })
-            return Promise.reject(error)
-          }
-
-          if (response.headers['_abperrorformat'] === 'true') {
-            const errorData = response.data.error
-
-            console.error('GOT ABP Error', errorData)
-
-            // 处理 ABP 错误格式
-            if(errorData){
-              const code = errorData.code
-              const message = errorData.message
-              return Promise.reject(new BusinessError(code, message))
-            }
-          }
-
+        // 处理通用错误
+        if (response.status === 401) {
+          // 未授权，可以在这里处理登录跳转
+          localStorage.removeItem('auth_token')
+          router.push({ name: 'login', query: { redirect: router.currentRoute.value.fullPath } })
           return Promise.reject(error)
-        },
-      ) // use
+        }
+
+        if (response.headers['_abperrorformat'] === 'true') {
+          const errorData = response.data.error
+
+          console.error('GOT ABP Error', errorData)
+
+          // 处理 ABP 错误格式
+          if (errorData) {
+            const code = errorData.code
+            const message = errorData.message
+            return Promise.reject(new BusinessError(code, message))
+          }
+        }
+
+        return Promise.reject(error)
+      },
+    ) // use
   }
 
   /**

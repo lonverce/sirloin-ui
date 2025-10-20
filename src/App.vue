@@ -4,10 +4,12 @@ import { ref, computed, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useRouter } from 'vue-router'
 import { useDrawerStore } from './stores/drawer'
+import SiteClaims from './components/SiteClaims.vue'
 
 const authStore = useAuthStore()
 const router = useRouter()
 const drawerStore = useDrawerStore()
+const appName = import.meta.env.VITE_APP_NAME || 'Sirloin'
 
 // 导航菜单
 const navigation = ref([
@@ -51,8 +53,8 @@ onMounted(() => {
     <!-- 顶部导航栏（仅在登录后显示） -->
     <v-app-bar v-if="isAuthenticated" color="primary" dark app elevation="1" height="64">
       <v-app-bar-title class="text-h5 font-weight-bold ml-2">
-        <v-icon left class="mr-3" size="32">mdi-vuetify</v-icon>
-        The Helper
+        <v-icon left class="mr-3" size="32">mdi-microsoft-visual-studio</v-icon>
+        {{ appName }}
       </v-app-bar-title>
 
       <v-spacer></v-spacer>
@@ -79,13 +81,20 @@ onMounted(() => {
               员工账号：{{ currentUser?.staffAccount }}
             </v-list-item-title>
           </v-list-item>
-
+          <v-list-item class="py-3"
+            :href="`https://dearhomie.lorealchina.com/roster/user/login?cid=${currentUser?.staffAccount}`"
+            target="_blank">
+            <v-list-item-title>
+              <v-icon left class="mr-2" color="primary">mdi-web</v-icon>
+              前往中智系统
+            </v-list-item-title>
+          </v-list-item>
           <v-divider></v-divider>
 
           <v-list-item @click="handleLogout" class="py-2">
             <v-list-item-title>
               <v-icon left class="mr-2" color="error">mdi-logout</v-icon>
-              登出系统
+              退出登录
             </v-list-item-title>
           </v-list-item>
         </v-list>
@@ -108,13 +117,7 @@ onMounted(() => {
     <!-- 底部（仅在登录后显示） -->
     <v-footer v-if="isAuthenticated" class="d-flex justify-center" app height="60"
       style="background-color: rgba(81, 69, 246, 0.05);">
-      <div class="py-3">
-        <span class="text-body-2 text-medium-emphasis">
-          &copy; {{ new Date().getFullYear() }} —
-          <strong>Sirloin 系统</strong> 由
-          <strong class="text-primary">Vuetify</strong> 驱动
-        </span>
-      </div>
+      <SiteClaims></SiteClaims>
     </v-footer>
   </v-app>
 </template>

@@ -6,30 +6,38 @@ import { useDrawerStore } from '@/stores/drawer'
 import ArrangementDetail from '@/components/ArrangementDetail.vue'
 import ArrangementCard from '@/components/ArrangementCard.vue'
 import UploadScheduleView from '@/components/UploadScheduleView.vue'
+import ErrorAlert from '@/components/ErrorAlert.vue'
 const drawerStore = useDrawerStore()
 const arrangements = ref<SirloinArrangementListDto[]>([]) // 这里可以替换为实际的班表数据
 const loading = ref(true)
-
+const error = ref<unknown>(null)
 onMounted(async () => {
   await loadItems()
 })
 
 async function loadItems() {
   loading.value = true
-
+  error.value = null
   try {
     const allItems = await apiClient.userApi.getArrangements()
-
     arrangements.value = allItems!
-  } finally {
+  }
+  catch (err) {
+    error.value = err
+  }
+  finally {
     loading.value = false
   }
 }
 
 async function reloadArrangements() {
   loading.value = true
+  error.value = null
   try {
     await apiClient.userApi.addArrangementsReload()
+  }
+  catch (err) {
+    error.value = err
   }
   finally {
     loading.value = false
@@ -78,14 +86,19 @@ function uploadSchedule(item: SirloinArrangementListDto) {
         <div class="text-h5 text-primary">我的门店</div>
       </template>
       <template #append>
-        <v-btn prepend-icon="mdi-cloud-sync-outline" text="一键同步" @click="reloadArrangements" :loading="loading"
-          variant="flat" color="secondary">
-        </v-btn>
+        <div class="d-flex flex-warp ga-2">
+          <v-btn prepend-icon="mdi-sync" text="刷新" @click="refreshCurrentArrangements" :loading="loading"
+            variant="flat">
+          </v-btn>
+          <v-btn prepend-icon="mdi-web-sync" text="一键同步" @click="reloadArrangements" :loading="loading" variant="flat"
+            color="secondary">
+          </v-btn>
+        </div>
       </template>
     </v-card>
 
     <v-divider class="my-4"></v-divider>
-
+    <ErrorAlert :error="error" class="mb-4"></ErrorAlert>
     <div v-if="arrangements && arrangements.length > 0" class="d-flex flex-wrap ga-2">
       <template v-for="item in arrangements" :key="item.id">
         <ArrangementCard :arrangement="item" @edit-clicked="editArrangement"
