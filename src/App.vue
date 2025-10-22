@@ -53,7 +53,7 @@ onMounted(() => {
     <!-- 顶部导航栏（仅在登录后显示） -->
     <v-app-bar v-if="isAuthenticated" color="primary" dark app elevation="1" height="64">
       <v-app-bar-title class="text-h5 font-weight-bold ml-2">
-        <v-icon left class="mr-3" size="32">mdi-microsoft-visual-studio</v-icon>
+        <v-avatar image="/icons8-schedule-flat-circular-32.png" width="32" height="32"></v-avatar>
         {{ appName }}
       </v-app-bar-title>
 

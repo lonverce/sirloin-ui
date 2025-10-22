@@ -13,7 +13,7 @@
           <v-img src="https://img.alicdn.com/tfs/TB1..50QpXXXXX7XpXXXXXXXXXX-40-40.png" width="15" height="15"></v-img>
         </template>
         <template #default>
-          粤ICP备00000000号
+          粤ICP备2025485171号
         </template>
       </v-chip>
     </div>
