@@ -1,5 +1,4 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import HomeView from '../views/HomeView.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const router = createRouter({
@@ -16,11 +15,18 @@ const router = createRouter({
     },
     {
       path: '/',
-      name: 'home',
-      component: HomeView,
+      name: 'arrangements',
+      component: () => import('../views/ArrangementListView.vue'),
       meta: {
         requiresAuth: true,
-        title: '首页',
+      },
+    },
+    {
+      path: '/:pathMatch(.*)*', // 匹配所有未定义的路径
+      name: 'NotFound',
+      component: () => import('../views/NotFound.vue'),
+      meta: {
+        requiresAuth: true,
       },
     },
   ],
@@ -52,8 +58,9 @@ router.beforeEach((to, from, next) => {
   // 设置页面标题
   if (to.meta.title) {
     document.title = `${to.meta.title} - ${import.meta.env.VITE_APP_NAME}`
+  } else {
+    document.title = import.meta.env.VITE_APP_NAME
   }
-
   next()
 })
 

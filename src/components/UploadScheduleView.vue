@@ -6,10 +6,21 @@
       </v-btn>
     </template>
     <template v-if="!uploadResponse" #default>
+
       <v-form ref="form" @submit.prevent="handleSubmit">
         <div class="d-flex flex-column ga-4">
-          <StoreInfoChips :model-value="arrangement" class="pb-4" />
+          <StoreInfoChips :model-value="arrangement" />
 
+          <div>
+            <h5 class="text-warning">温馨提示：</h5>
+            <ol style="list-style-type: none;" class="text-caption">
+              <li>1. 请确保上传的排班文件符合模板格式要求。</li>
+              <li>2. 上传前请确认门店员工的准确性，如门店近期有员工变动，请重新同步门店配置。</li>
+              <li>3. 上传后请及时登录中智系统核对排班信息，确保无误。</li>
+            </ol>
+
+          </div>
+          <v-divider></v-divider>
           <v-select label="排班月份" v-model="selectedMonth" :items="arrangingMonths" item-title="title" item-value="value"
             prepend-icon="mdi-calendar" required :rules="[(v) => !!v || '请选择排班月份']" :loading="loading" />
 

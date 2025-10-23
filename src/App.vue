@@ -11,11 +11,6 @@ const router = useRouter()
 const drawerStore = useDrawerStore()
 const appName = import.meta.env.VITE_APP_NAME || 'Sirloin'
 
-// 导航菜单
-const navigation = ref([
-  { text: '首页', to: '/', icon: 'mdi-home' }
-])
-
 // 用户菜单
 const userMenuOpen = ref(false)
 
@@ -52,53 +47,54 @@ onMounted(() => {
     </v-navigation-drawer>
     <!-- 顶部导航栏（仅在登录后显示） -->
     <v-app-bar v-if="isAuthenticated" color="primary" dark app elevation="1" height="64">
-      <v-app-bar-title class="text-h5 font-weight-bold ml-2">
-        <v-avatar image="/icons8-schedule-flat-circular-32.png" width="32" height="32"></v-avatar>
+      <template #prepend>
+        <v-app-bar-nav-icon>
+          <v-avatar image="/icons8-schedule-flat-circular-32.png" width="32" height="32"></v-avatar>
+        </v-app-bar-nav-icon>
+      </template>
+      <v-app-bar-title class="text-h5 font-weight-bold">
         {{ appName }}
       </v-app-bar-title>
 
-      <v-spacer></v-spacer>
+      <template #append>
+        <!-- 用户菜单 -->
+        <v-menu v-model="userMenuOpen">
+          <template v-slot:activator="{ props }">
+            <v-chip v-bind="props" variant="text" prepend-icon="mdi-account">
+              {{ userDisplayName }}
+            </v-chip>
+          </template>
 
-      <!-- 导航菜单 -->
-      <div class="d-flex align-center">
-        <v-btn v-for="link in navigation" :key="link.to" :to="link.to" text class="mx-1 text-none" size="default">
-          <v-icon left size="20">{{ link.icon }}</v-icon>
-          {{ link.text }}
-        </v-btn>
-      </div>
-
-      <!-- 用户菜单 -->
-      <v-menu v-model="userMenuOpen" offset-y min-width="200">
-        <template v-slot:activator="{ props }">
-          <v-chip v-bind="props" class="mr-4 ml-4" variant="text" prepend-icon="mdi-account">
-            {{ userDisplayName }}
-          </v-chip>
-        </template>
-
-        <v-list>
-          <v-list-item class="py-3">
-            <v-list-item-title class="font-weight-medium">
-              员工账号：{{ currentUser?.staffAccount }}
-            </v-list-item-title>
-          </v-list-item>
-          <v-list-item class="py-3"
-            :href="`https://dearhomie.lorealchina.com/roster/user/login?cid=${currentUser?.staffAccount}`"
-            target="_blank">
-            <v-list-item-title>
-              <v-icon left class="mr-2" color="primary">mdi-web</v-icon>
-              前往中智系统
-            </v-list-item-title>
-          </v-list-item>
-          <v-divider></v-divider>
-
-          <v-list-item @click="handleLogout" class="py-2">
-            <v-list-item-title>
-              <v-icon left class="mr-2" color="error">mdi-logout</v-icon>
-              退出登录
-            </v-list-item-title>
-          </v-list-item>
-        </v-list>
-      </v-menu>
+          <v-list>
+            <v-list-item>
+              <template #prepend>
+                <v-icon size="24">mdi-identifier</v-icon>
+              </template>
+              <v-list-item-title class="font-weight-medium">
+                {{ currentUser?.staffAccount }}
+              </v-list-item-title>
+            </v-list-item>
+            <v-divider></v-divider>
+            <v-list-item :href="`https://dearhomie.lorealchina.com/roster/user/login?cid=${currentUser?.staffAccount}`"
+              target="_blank">
+              <template #prepend>
+                <v-icon size="24" color="primary">mdi-web</v-icon>
+              </template>
+              <v-list-item-title>
+                前往中智系统
+              </v-list-item-title>
+            </v-list-item>
+            <v-list-item @click="handleLogout">
+              <template #prepend>
+                <v-icon size="24" color="error">mdi-logout</v-icon>
+              </template>
+              <v-list-item-title>
+                退出登录
+              </v-list-item-title>
+            </v-list-item>
+          </v-list>
+        </v-menu>
+      </template>
     </v-app-bar>
 
     <!-- 主内容区域 -->

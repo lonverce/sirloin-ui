@@ -87,9 +87,6 @@ function uploadSchedule(item: SirloinArrangementListDto) {
       </template>
       <template #append>
         <div class="d-flex flex-warp ga-2">
-          <v-btn prepend-icon="mdi-sync" text="刷新" @click="refreshCurrentArrangements" :loading="loading"
-            variant="flat">
-          </v-btn>
           <v-btn prepend-icon="mdi-web-sync" text="一键同步" @click="reloadArrangements" :loading="loading" variant="flat"
             color="secondary">
           </v-btn>

@@ -14,7 +14,15 @@
       <v-skeleton-loader :loading="isLoading" type="article">
         <div v-if="arrangement" class="d-flex flex-column ga-8">
           <!-- 门店信息 -->
-          <StoreInfoChips :model-value="arrangement" class="pb-2" />
+          <StoreInfoChips :model-value="arrangement" />
+
+          <div>
+            <h5 class="text-warning">温馨提示：</h5>
+            <ol style="list-style-type: none;" class="text-caption">
+              <li>1. 如门店近期有员工变动，请重新同步门店配置。</li>
+              <li>2. 如果系统班次与中智系统上显示的不一致，请重新同步门店配置。</li>
+            </ol>
+          </div>
 
           <!-- 自定义班次 -->
           <div>

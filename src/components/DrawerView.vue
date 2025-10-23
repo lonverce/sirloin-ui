@@ -1,10 +1,11 @@
 <template>
   <div class="d-flex flex-column" :style="{ height: '100vh' }">
-    <v-toolbar class="px-2" flat>
+    <v-toolbar class="pr-4 pl-0" flat>
       <template v-slot:prepend>
         <slot name="prepend"></slot>
       </template>
-      <v-toolbar-title v-if="props.pageTitle">{{ props.pageTitle }}</v-toolbar-title>
+      <v-toolbar-title v-if="props.pageTitle" style="margin-inline-start: 2px;">{{
+        props.pageTitle }}</v-toolbar-title>
       <template v-slot:append>
         <slot name="append"></slot>
       </template>
