@@ -3,12 +3,15 @@ import { RouterView } from 'vue-router'
 import { ref, computed, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useRouter } from 'vue-router'
+import { useDisplay } from 'vuetify'
 import { useDrawerStore } from './stores/drawer'
 import SiteClaims from './components/SiteClaims.vue'
 
 const authStore = useAuthStore()
 const router = useRouter()
 const drawerStore = useDrawerStore()
+const { width: viewportWidth } = useDisplay()
+const drawerWidth = computed(() => Math.min(550, viewportWidth.value))
 const appName = import.meta.env.VITE_APP_NAME || 'Sirloin'
 
 // 用户菜单
@@ -42,7 +45,7 @@ onMounted(() => {
 
 <template>
   <v-app>
-    <v-navigation-drawer v-model="drawerStore.isOpen" temporary location="right" width="550" :elevation="1" persistent>
+    <v-navigation-drawer v-model="drawerStore.isOpen" temporary location="right" :width="drawerWidth" :elevation="1" persistent>
       <component :is="drawerStore.content" @close="drawerStore.close" />
     </v-navigation-drawer>
     <!-- 顶部导航栏（仅在登录后显示） -->
