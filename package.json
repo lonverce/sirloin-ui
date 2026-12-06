@@ -17,6 +17,7 @@
     "lint": "eslint . --fix",
     "format": "prettier --write src/",
     "api:generate": "node scripts/generate-api.js",
+    "api:generate:admin": "node scripts/generate-api.js admin",
     "deploy:oss": "npm run build && echo 'TODO: upload dist to OSS (configure ossutil or SDK)'"
   },
   "dependencies": {
