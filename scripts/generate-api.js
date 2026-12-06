@@ -8,6 +8,11 @@ const __dirname = path.dirname(__filename)
 // 项目根目录
 const projectRoot = path.resolve(__dirname, '..')
 const outputDir = path.join(projectRoot, 'src', 'api', 'generated')
+const target = process.argv[2] ?? 'user'
+const apiNames = { user: 'UserApi', admin: 'AdminApi' }
+if (target !== 'user' && target !== 'admin') {
+  throw new Error(`Unknown API target: ${target}`)
+}
 console.log(`Generate API to : ${outputDir}`)
 
 // ensure output directory exists
@@ -17,11 +22,11 @@ if (!fs.existsSync(outputDir)) {
   console.log(`Created output directory: ${outputDir}`)
 }
 
-generateApi({
-  url: 'http://localhost:44370/swagger/user-api/swagger.json',
+await generateApi({
+  url: `http://localhost:44370/swagger/${target}-api/swagger.json`,
   output: outputDir,
-  fileName: 'userApi.ts',
-  apiClassName: 'UserApi',
+  fileName: `${target}Api.ts`,
+  apiClassName: apiNames[target],
   httpClientType: 'axios',
   generateRouteTypes: false,
   generateResponses: false,
@@ -34,7 +39,7 @@ generateApi({
   addReadonly: true,
   sortTypes: true,
   sortRoutes: true,
-  cleanOutput: true,
+  cleanOutput: false,
   hooks: {
     onFormatRouteName: (routeInfo) => {
       /**

@@ -7,29 +7,43 @@
             <div class="login-header">
               <v-icon size="48" color="primary" class="mb-4">mdi-account-circle</v-icon>
               <h1 class="text-h3 font-weight-bold text-primary mb-2">
-                {{ needsVerification ? '验证邮箱' : '用户登录' }}
+                {{ heading }}
               </h1>
-              <p class="text-body-1 text-medium-emphasis">
-                {{ needsVerification ? '请输入您收到的验证码' : `欢迎使用${appName}` }}
+              <p v-if="!entryDestination" class="text-body-1 text-medium-emphasis">
+                {{ needsVerification ? (isAdmin ? '请输入管理员邮箱收到的验证码' : '请输入您收到的验证码') : `欢迎使用${appName}` }}
               </p>
             </div>
           </v-card-title>
 
           <v-card-text class="pa-8">
             <!-- 错误提示 -->
-            <v-alert v-if="errorMessage" type="error" variant="tonal" class="mb-6" closable>
+            <v-alert v-if="errorMessage" type="error" variant="tonal" class="mb-6" role="alert">
               {{ errorMessage }}
             </v-alert>
 
-            <!-- 第一步：输入邮箱 -->
-            <div v-if="!needsVerification">
+            <div v-if="entryDestination">
+              <v-progress-linear v-if="isEntering" color="primary" indeterminate aria-label="正在加载登录后的页面" />
+              <v-btn v-else color="primary" block @click="retryEntry">重试进入{{ entryLabel }}</v-btn>
+            </div>
 
-              <v-form ref="emailForm" @submit.prevent="handleSendCode" class="email-form">
+            <!-- 第一步：输入邮箱 -->
+            <div v-else-if="!needsVerification">
+
+              <v-form @submit.prevent="sendCode" class="email-form">
                 <v-text-field v-model="emailAddress" label="邮箱地址" type="email" variant="outlined" :rules="emailRules"
-                  :disabled="authStore.isLoading" prepend-inner-icon="mdi-email" class="mb-6" size="large" required
+                  :disabled="auth.isLoading" prepend-inner-icon="mdi-email" size="large" required autocomplete="email"
                   placeholder="请输入您的邮箱地址" />
 
-                <v-btn type="submit" color="primary" size="x-large" block :loading="authStore.isLoading"
+                <v-checkbox
+                  v-model="isAdmin"
+                  label="管理员入口"
+                  density="compact"
+                  hide-details
+                  :disabled="auth.isLoading"
+                  class="mb-4"
+                />
+
+                <v-btn type="submit" color="primary" size="x-large" block :loading="auth.isLoading"
                   :disabled="!emailAddress || !isEmailValid" class="text-none font-weight-medium" elevation="2">
                   <v-icon left>mdi-send</v-icon>
                   发送验证码
@@ -50,26 +64,21 @@
                 </v-alert>
               </div>
 
-              <v-form ref="verifyForm" @submit.prevent="handleVerifyCode" class="verify-form">
-                <!-- <v-text-field v-model="verifyCode" label="验证码" variant="outlined" :rules="verifyCodeRules"
-                  :disabled="authStore.isLoading" prepend-inner-icon="mdi-shield-key"
-                  class="mb-6 verification-code-input" maxlength="6" size="large" required placeholder="请输入6位验证码" /> -->
-
-                <v-otp-input v-model="verifyCode" label="验证码" autofocus :rules="verifyCodeRules"
-                  :disabled="authStore.isLoading" prepend-inner-icon="mdi-shield-key" class="mb-6"
-                  required></v-otp-input>
+              <v-form @submit.prevent="handleVerifyCode" class="verify-form">
+                <v-otp-input v-model="verifyCode" label="验证码" autofocus
+                  :disabled="isVerifying || auth.isLoading" class="mb-6" autocomplete="one-time-code" />
 
                 <v-row class="mb-4">
                   <v-col cols="5">
-                    <v-btn color="secondary" size="x-large" block variant="outlined" :disabled="authStore.isLoading"
+                    <v-btn color="secondary" size="x-large" block variant="outlined" :disabled="isVerifying || auth.isLoading"
                       @click="handleBackToEmail" class="text-none">
                       <v-icon left>mdi-arrow-left</v-icon>
                       返回
                     </v-btn>
                   </v-col>
                   <v-col cols="7">
-                    <v-btn type="submit" color="primary" size="x-large" block :loading="authStore.isLoading"
-                      :disabled="!verifyCodeRules.every(r => r(verifyCode) === true)"
+                    <v-btn type="submit" color="primary" size="x-large" block :loading="isVerifying"
+                      :disabled="!canVerify || auth.isLoading"
                       class="text-none font-weight-medium" elevation="2">
                       <v-icon left>mdi-check</v-icon>
                       验证登录
@@ -80,8 +89,8 @@
 
               <!-- 重新发送验证码 -->
               <div class="text-center">
-                <v-btn variant="text" color="primary" size="default" :disabled="authStore.isLoading || countdown > 0"
-                  @click="handleSendCode" class="text-none">
+                <v-btn variant="text" color="primary" size="default" :disabled="isVerifying || auth.isLoading || countdown > 0"
+                  @click="sendCode" class="text-none">
                   <v-icon left size="small">mdi-refresh</v-icon>
                   {{ countdown > 0 ? `${countdown}s 后可重新发送` : '重新发送验证码' }}
                 </v-btn>
@@ -90,7 +99,7 @@
               <!-- 过期时间提示 -->
               <div v-if="verifyingSession?.expirationTime" class="text-center mt-3">
                 <v-chip size="small" variant="outlined" color="warning" prepend-icon="mdi-clock-outline">
-                  验证码将在 {{ formatExpirationTime }} 过期
+                  {{ pendingExpired ? '验证码已过期，请重新发送' : `验证码有效至 ${expirationLabel}` }}
                 </v-chip>
               </div>
             </div>
@@ -109,165 +118,161 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, shallowRef, computed, onUnmounted, watch } from 'vue'
+import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { BusinessError } from '@/api/apiClient'
-import type { SirloinSessionVerifyFailedResult } from '@/api/generated/userApi'
+import { useAdminAuthStore } from '@/stores/adminAuth'
+import { signInDestination } from '@/router'
+import { ApiRequestError, BusinessError } from '@/api/authentication'
 import SiteClaims from '@/components/SiteClaims.vue'
+
 const appName = import.meta.env.VITE_APP_NAME || 'Sirloin'
-
 const router = useRouter()
-const authStore = useAuthStore()
-
-// 表单数据
+const route = useRoute()
+const userAuth = useAuthStore()
+const adminAuth = useAdminAuthStore()
+const isAdmin = ref(route.query.entry === 'admin')
+const auth = computed(() => isAdmin.value ? adminAuth : userAuth)
+const verifyingSession = computed(() => auth.value.verifyingSession)
+const isVerifying = ref(false)
+const isEntering = ref(false)
+const entryDestination = shallowRef<RouteLocationRaw | null>(null)
+const needsVerification = computed(() => isVerifying.value || !!verifyingSession.value)
+const entryLabel = computed(() => isAdmin.value ? '管理端' : '用户端')
+const heading = computed(() => {
+  if (entryDestination.value) return isEntering.value ? `正在进入${entryLabel.value}` : '验证码已验证'
+  if (needsVerification.value) return '验证邮箱'
+  return isAdmin.value ? '管理员登录' : '用户登录'
+})
 const emailAddress = ref('')
 const verifyCode = ref('')
-const countdown = ref(0)
 const errorMessage = ref('')
+const resendAt = ref(0)
+const now = ref(Date.now())
+let clock: number | undefined
 
-// 表单引用
-const emailForm = ref()
-const verifyForm = ref()
-
-// 计算属性
-const needsVerification = computed(() => authStore.needsVerification)
-const verifyingSession = computed(() => authStore.verifyingSession)
-
-// 邮箱验证规则
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const emailRules = [
-  (v: string) => !!v || '请输入邮箱地址',
-  (v: string) => /.+@.+\..+/.test(v) || '请输入有效的邮箱地址',
+  (value: string) => !!value.trim() || '请输入邮箱地址',
+  (value: string) => emailPattern.test(value.trim()) || '请输入有效的邮箱地址',
+  (value: string) => value.trim().length <= 256 || '邮箱地址最多 256 个字符',
 ]
+const isEmailValid = computed(() => emailRules.every((rule) => rule(emailAddress.value) === true))
+const expiresAt = computed(() => Date.parse(verifyingSession.value?.expirationTime ?? ''))
+const pendingExpired = computed(() => expiresAt.value <= now.value)
+const expirationLabel = computed(() => Number.isFinite(expiresAt.value)
+  ? new Date(expiresAt.value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  : '')
+const countdown = computed(() => pendingExpired.value
+  ? 0
+  : Math.max(0, Math.ceil((resendAt.value - now.value) / 1000)))
+const canVerify = computed(() => !pendingExpired.value && /^\d{6}$/.test(verifyCode.value))
 
-// 验证码验证规则
-const verifyCodeRules = [
-  (v: string) => !!v || '请输入验证码',
-  (v: string) => !!v.match(/\d{6}/) || '验证码为6位数字',
-]
-
-// 邮箱格式验证
-const isEmailValid = computed(() => {
-  return emailAddress.value && /.+@.+\..+/.test(emailAddress.value)
-})
-
-// 格式化过期时间
-const formatExpirationTime = computed(() => {
-  if (!verifyingSession.value?.expirationTime) return ''
-
-  const expTime = new Date(verifyingSession.value.expirationTime)
-  const now = new Date()
-  const diff = Math.floor((expTime.getTime() - now.getTime()) / 1000 / 60)
-
-  return diff > 0 ? `${diff} 分钟` : '已过期'
-})
-
-// 倒计时定时器
-let countdownTimer: number | null = null
-
-// 开始倒计时
-const startCountdown = (seconds: number = 60) => {
-  countdown.value = seconds
-  countdownTimer = setInterval(() => {
-    countdown.value--
-    if (countdown.value <= 0) {
-      clearCountdown()
-    }
-  }, 1000)
+function startClock() {
+  now.value = Date.now()
+  resendAt.value = now.value + 60_000
+  if (clock === undefined) clock = window.setInterval(() => { now.value = Date.now() }, 1000)
 }
 
-// 清除倒计时
-const clearCountdown = () => {
-  if (countdownTimer) {
-    clearInterval(countdownTimer)
-    countdownTimer = null
-  }
-  countdown.value = 0
-}
-
-// 发送验证码
-const handleSendCode = async () => {
-  if (!emailForm.value) return
-
-  const { valid } = await emailForm.value.validate()
-  if (!valid) return
-
-  errorMessage.value = ''
-  try {
-    await authStore.createSession(emailAddress.value)
-  } catch (error) {
-    if (error instanceof BusinessError) {
-      errorMessage.value = error.errorMessage
-    }
-    else if (error instanceof Error) {
-      errorMessage.value = error.message
-    }
-    else {
-      errorMessage.value = '请求异常'
-    }
-  }
-
-  startCountdown()
-}
-
-// 验证验证码
-const handleVerifyCode = async () => {
-  if (!verifyForm.value) return
-
-  const { valid } = await verifyForm.value.validate()
-  if (!valid) return
-
-  errorMessage.value = ''
-  try {
-    const result = await authStore.verifySession(verifyCode.value)
-    if (result.success == 'true') {
-      // 登录成功，跳转到首页
-      router.push('/')
-    }
-    else if (result.success == 'false') {
-      const failedResult = result as SirloinSessionVerifyFailedResult
-      if (failedResult.allowRetryCount! > 0) {
-        errorMessage.value = `验证码错误，剩余可重试次数：${failedResult.allowRetryCount}`
-      }
-      else {
-        handleBackToEmail()
-      }
-    }
-    else {
-      errorMessage.value = `无法识别的响应结果, success=${result.success}`
-    }
-  } catch (error) {
-    if (error instanceof BusinessError) {
-      errorMessage.value = error.errorMessage
-    }
-    else if (error instanceof Error) {
-      errorMessage.value = error.message
-    }
-    else {
-      errorMessage.value = '请求异常'
-    }
-  }
-}
-
-// 返回邮箱输入
-const handleBackToEmail = () => {
+function handleBackToEmail() {
+  auth.value.clearVerifyingSession()
   verifyCode.value = ''
-  authStore.clearVerifyingSession()
+  errorMessage.value = ''
+  resendAt.value = 0
+  window.clearInterval(clock)
+  clock = undefined
 }
 
-// 组件挂载时检查登录状态
-onMounted(() => {
-  // 如果已经登录，直接跳转到首页
-  if (authStore.isAuthenticated) {
-    router.push('/')
-    return
-  }
+watch(() => route.query.entry, (entry) => {
+  if (route.name !== 'login') return
+  entryDestination.value = null
+  handleBackToEmail()
+  isAdmin.value = entry === 'admin'
 })
+watch(isAdmin, () => {
+  userAuth.clearVerifyingSession()
+  adminAuth.clearVerifyingSession()
+  verifyCode.value = ''
+  errorMessage.value = ''
+})
+onUnmounted(handleBackToEmail)
 
-// 组件卸载时清理定时器
-onUnmounted(() => {
-  clearCountdown()
-})
+async function sendCode() {
+  if (!isEmailValid.value || auth.value.isLoading || isVerifying.value || entryDestination.value) return
+
+  errorMessage.value = ''
+  const selectedAuth = auth.value
+  try {
+    const pending = await selectedAuth.createSession(emailAddress.value.trim())
+    if (auth.value !== selectedAuth || !pending) return
+    verifyCode.value = ''
+    startClock()
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '发送失败，请重试。'
+  }
+}
+
+const endedSessionCodes = new Set([
+  'SE:InvalidSession',
+  'SE:SessionExpired',
+  'SE:VerifyExpired',
+  'SE:SessionWrongStatus',
+  'SE:MaxRetryCountExceeded',
+])
+
+async function handleVerifyCode() {
+  if (!canVerify.value || auth.value.isLoading || isVerifying.value || entryDestination.value) return
+
+  errorMessage.value = ''
+  isVerifying.value = true
+  const selectedAuth = auth.value
+  const scope = isAdmin.value ? 'admin' : 'user'
+  try {
+    const result = await selectedAuth.verifySession(verifyCode.value)
+    if (!result || auth.value !== selectedAuth) return
+    if (result.success) {
+      const destination = signInDestination(scope, route.query.redirect)
+      entryDestination.value = destination
+      await enterSite(destination)
+      return
+    }
+    now.value = Date.now()
+    if (pendingExpired.value || result.allowRetryCount <= 0) {
+      handleBackToEmail()
+      errorMessage.value = '验证码已过期或尝试次数已用完，请重新发送验证码。'
+    } else {
+      errorMessage.value = `验证码错误，还可以尝试 ${result.allowRetryCount} 次。`
+    }
+  } catch (error) {
+    const ended = (error instanceof BusinessError && endedSessionCodes.has(error.code)) ||
+      (error instanceof ApiRequestError && error.status === 404)
+    if (ended) handleBackToEmail()
+    const message = error instanceof Error ? error.message : '验证失败，请重试。'
+    errorMessage.value = ended ? `${message} 请重新发送验证码。` : message
+  } finally {
+    isVerifying.value = false
+  }
+}
+
+async function enterSite(destination: RouteLocationRaw) {
+  isEntering.value = true
+  try {
+    const failure = await router.replace(destination)
+    if (failure && entryDestination.value === destination) {
+      errorMessage.value = '页面加载失败，请重试。'
+    }
+  } catch {
+    if (entryDestination.value === destination) errorMessage.value = '页面加载失败，请重试。'
+  } finally {
+    isEntering.value = false
+  }
+}
+
+function retryEntry() {
+  if (!entryDestination.value || isEntering.value) return
+  // 重新载入页面会重新请求导航失败时未能加载的模块。
+  window.location.replace(router.resolve(entryDestination.value).href)
+}
 </script>
 
 <style scoped>
@@ -312,6 +317,7 @@ onUnmounted(() => {
 
 .verification-info {
   border-radius: 8px;
+  overflow-wrap: anywhere;
 }
 
 /* 响应式调整 */
@@ -352,6 +358,13 @@ onUnmounted(() => {
 
   .v-btn.v-btn--size-x-large {
     height: 48px;
+  }
+
+  .verify-form :deep(.v-otp-input__content) {
+    width: 100%;
+    min-width: 0;
+    gap: 4px;
+    padding-inline: 0;
   }
 }
 </style>

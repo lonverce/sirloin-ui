@@ -9,7 +9,7 @@
   </v-alert>
 </template>
 <script setup lang="ts">
-import { BusinessError } from '@/api/apiClient';
+import { BusinessError } from '@/api/authentication';
 import { computed } from 'vue';
 
 const props = defineProps<{

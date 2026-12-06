@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref, h, onMounted } from 'vue'
+import { ref, h, onBeforeUnmount, onMounted } from 'vue'
 import { apiClient } from '@/api'
+import { useAuthStore } from '@/stores/auth'
 import type { SirloinArrangementListDto } from '@/api/generated/userApi'
 import { useDrawerStore } from '@/stores/drawer'
 import ArrangementDetail from '@/components/ArrangementDetail.vue'
@@ -8,9 +9,12 @@ import ArrangementCard from '@/components/ArrangementCard.vue'
 import UploadScheduleView from '@/components/UploadScheduleView.vue'
 import ErrorAlert from '@/components/ErrorAlert.vue'
 const drawerStore = useDrawerStore()
+const authStore = useAuthStore()
 const arrangements = ref<SirloinArrangementListDto[]>([]) // 这里可以替换为实际的班表数据
 const loading = ref(true)
 const error = ref<unknown>(null)
+let active = true
+onBeforeUnmount(() => { active = false })
 onMounted(async () => {
   await loadItems()
 })
@@ -43,7 +47,9 @@ async function reloadArrangements() {
     loading.value = false
   }
 
-  await refreshCurrentArrangements()
+  if (active && authStore.isAuthenticated) {
+    await refreshCurrentArrangements()
+  }
 }
 
 async function refreshCurrentArrangements() {
