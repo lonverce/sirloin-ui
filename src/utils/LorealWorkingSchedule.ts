@@ -13,6 +13,17 @@ export interface YslCalendarItem {
   postOt?: number
 }
 
+export interface SchedulePreviewDay {
+  name: string
+  preOt?: number
+  postOt?: number
+}
+
+interface MappedScheduleItem {
+  name?: string
+  workItem: SirloinWorkScheduleItemDto
+}
+
 /**
  * 读取并解析欧莱雅工作排班表
  * @param year 年份
@@ -24,7 +35,7 @@ export const readWorkingSchedule = function (
   month: number,
   rows: Row[],
   checkWeekday = true,
-): SirloinUploadWorkScheduleRequest {
+) {
   const currentDay = new Date(year, month - 1, 1)
   const expectedTotalDays = getDaysInMonth(year, month)
 
@@ -74,14 +85,17 @@ export const readWorkingSchedule = function (
 
   // key: 员工Id
   const data: SirloinStaffWorkScheduleDto[] = []
+  const previewDays: SchedulePreviewDay[][] = []
 
   const calendarItemMap = toCalendarItemMap(arrangement)
   const offItemSet = toOffItemSet(arrangement)
 
+  const breakKeywords = ['业绩','指标','客人','休息','年假','会议']
+
   while (true) {
     const staffRow = rows[endRow]!
     const staffName = (staffRow[0] ?? '').toString().trim()
-    if (!staffName || staffName === '休息') {
+    if (!staffName || breakKeywords.findIndex(kw => staffName.includes(kw)) != -1) {
       break
     }
 
@@ -92,6 +106,7 @@ export const readWorkingSchedule = function (
     }
 
     const list: SirloinWorkScheduleItemDto[] = []
+    const days: SchedulePreviewDay[] = []
 
     for (let i = 1; i <= expectedTotalDays; i++) {
       const config = (staffRow[i] ?? '').toString().trim()
@@ -103,16 +118,24 @@ export const readWorkingSchedule = function (
 
       if (offItemSet.has(config)) {
         list.push(null!)
-      } else {
-        const workItem = calendarItemMap[config]
-        if (workItem) {
-          list.push(workItem)
-        } else {
-          throw new Error(
-            `无法识别的排班项: '${config}' (请确认该排班项已在“自定义班次”或“自定义休假”中创建)`,
-          )
-        }
+        days.push({ name: config })
+        continue
       }
+
+      const mappedItem = calendarItemMap.get(config)
+      if (!mappedItem) {
+        throw new Error(
+          `无法识别的排班项: '${config}' (请确认该排班项已在“自定义班次”或“自定义休假”中创建)`,
+        )
+      }
+
+      const { name, workItem } = mappedItem
+      list.push(workItem)
+      days.push({
+        name: name || `未命名班次（${config}）`,
+        preOt: workItem.preOt ?? undefined,
+        postOt: workItem.postOt ?? undefined,
+      })
     }
 
     data.push({
@@ -120,16 +143,19 @@ export const readWorkingSchedule = function (
       staffName: staff.name!,
       items: [...list],
     })
+    previewDays.push(days)
     endRow++
   }
 
-  return {
+  const schedule = {
     year,
     month,
     storeId: arrangement.storeId!,
     brand: arrangement.brand!,
     personalSchedules: data,
-  }
+  } satisfies SirloinUploadWorkScheduleRequest
+
+  return { schedule, previewDays }
 }
 
 /**
@@ -159,61 +185,45 @@ function toExcelColumnName(rowIndex: number, colIndex: number): string {
 
 function toCalendarItemMap(
   arrangement: SirloinArrangementDto,
-): Record<string, SirloinWorkScheduleItemDto> {
-  const map: Record<string, SirloinWorkScheduleItemDto> = {}
-  const baseItemMap: Record<string, string> = {}
-
-  arrangement.baseItems?.forEach((item) => {
-    if (item.externalId) {
-      baseItemMap[item.id!] = item.externalId!
-    }
-  })
+): Map<string, MappedScheduleItem> {
+  const map = new Map<string, MappedScheduleItem>()
+  const baseItemMap = new Map(
+    arrangement.baseItems?.filter((item) => item.externalId).map((item) => [item.id, item]),
+  )
 
   arrangement.mapItems!.forEach((item) => {
-    const baseExternalId = baseItemMap[item.baseItemId!]
+    const baseItem = baseItemMap.get(item.baseItemId)
 
-    if (!baseExternalId) {
+    if (!baseItem?.externalId) {
       throw new Error(`无法识别的基础班次: ${item.name} (请在重新同步门店数据再试)`)
     }
 
-    if (item.supportAutoAdd) {
-      map[item.name!] = {
-        baseItemId: baseExternalId,
-        preOt: undefined,
-        postOt: undefined,
-      }
-      //
-      const ot = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5]
+    const name = baseItem.name?.trim()
+    const baseItemId = baseItem.externalId
 
-      if (item.isAutoAddByPost) {
-        ot.forEach((v) => {
-          const itemName = `${item.name}+${v}`
-          if (!map[itemName]) {
-            map[itemName] = {
-              baseItemId: baseExternalId,
-              preOt: undefined,
-              postOt: v,
-            }
-          }
-        })
-      } else {
-        ot.forEach((v) => {
-          const itemName = `${item.name}+${v}`
-          if (!map[itemName]) {
-            map[itemName] = {
-              baseItemId: baseExternalId,
-              preOt: v,
-              postOt: undefined,
-            }
-          }
-        })
-      }
-    } else {
-      map[item.name!] = {
-        baseItemId: baseExternalId,
-        preOt: item.preOt ?? undefined,
-        postOt: item.postOt ?? undefined,
-      }
+    map.set(item.name!, {
+      name,
+      workItem: {
+        baseItemId,
+        preOt: item.supportAutoAdd ? undefined : (item.preOt ?? undefined),
+        postOt: item.supportAutoAdd ? undefined : (item.postOt ?? undefined),
+      },
+    })
+
+    if (!item.supportAutoAdd) return
+
+    for (let hours = 0.5; hours <= 7.5; hours += 0.5) {
+      const label = `${item.name}+${hours}`
+      if (map.has(label)) continue
+
+      map.set(label, {
+        name,
+        workItem: {
+          baseItemId,
+          preOt: item.isAutoAddByPost ? undefined : hours,
+          postOt: item.isAutoAddByPost ? hours : undefined,
+        },
+      })
     }
   })
 

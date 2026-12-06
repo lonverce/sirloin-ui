@@ -1,13 +1,12 @@
 <template>
-  <DrawerView page-title="上传排班" :error="pageError">
+  <DrawerView :page-title="preview ? '排班预览' : '上传排班'" :error="pageError">
     <template v-slot:prepend>
-      <v-btn @click="emit('close', !!uploadResponse)" icon :loading="loading">
+      <v-btn icon :disabled="uploading" :aria-label="preview ? '返回上传表单' : '返回'" @click="goBack">
         <v-icon>mdi-chevron-left</v-icon>
       </v-btn>
     </template>
-    <template v-if="!uploadResponse" #default>
-
-      <v-form ref="form" @submit.prevent="handleSubmit">
+    <template #default>
+      <v-form v-if="!preview && !uploadResponse" :disabled="preparingPreview" @submit.prevent="preparePreview">
         <div class="d-flex flex-column ga-4">
           <StoreInfoChips :model-value="arrangement" />
 
@@ -25,21 +24,56 @@
             prepend-icon="mdi-calendar" required :rules="[(v) => !!v || '请选择排班月份']" :loading="loading" />
 
           <v-file-input label="排班文件" v-model="excelFile" prepend-icon="mdi-file-excel" accept=".xlsx,.xls"
-            :rules="[checkFileAvailable]" @update:model-value="handleFileChanged" outlined required
+            :rules="[(v) => !!v || '请选择文件']" :error-messages="fileError" outlined required
             :loading="loading"></v-file-input>
 
-          <v-select label="排班表" v-model="sheetInfo.selectedSheet" :items="sheetInfo.sheetNames" prepend-icon="mdi-table"
-            :loading="loading" required :rules="[(v) => !!v || '请选择排班表']" :disabled="!sheetInfo.canSelectSheet">
+          <v-select label="排班表" v-model="selectedSheet" :items="sheetNames" prepend-icon="mdi-table"
+            :loading="loading" required :rules="[(v) => !!v || '请选择排班表']" :disabled="!sheetNames.length">
           </v-select>
 
-          <v-btn color="success" :loading="loading" type="submit">
-            开始上传
+          <v-btn color="success" :loading="loading" :disabled="loading" type="submit">
+            预览排班
           </v-btn>
         </div>
       </v-form>
-    </template>
-    <template v-else #default>
-      <v-empty-state icon="$success">
+
+      <section v-else-if="preview" aria-label="排班预览" class="schedule-preview">
+        <dl class="mb-4">
+          <div class="d-flex flex-wrap ga-2 mb-1">
+            <dt class="text-medium-emphasis">门店</dt>
+            <dd>{{ preview.storeName || preview.schedule.storeId }}</dd>
+          </div>
+          <div class="d-flex flex-wrap ga-2 mb-1">
+            <dt class="text-medium-emphasis">排班月份</dt>
+            <dd>{{ preview.schedule.year }}年{{ preview.schedule.month }}月</dd>
+          </div>
+          <div class="d-flex flex-wrap ga-2">
+            <dt class="text-medium-emphasis">工作表</dt>
+            <dd>{{ preview.sheetName }}</dd>
+          </div>
+        </dl>
+
+        <template v-if="previewStaff.length">
+          <p class="font-weight-medium mb-3">本次将上传 {{ previewStaff.length }} 名员工的排班</p>
+          <v-expansion-panels v-model="expandedEmployee" variant="accordion">
+            <v-expansion-panel v-for="(staff, index) in previewStaff" :key="index" :value="index">
+              <v-expansion-panel-title @click="keepEmployeeVisible($event, index)">
+                {{ staff.staffName }}
+              </v-expansion-panel-title>
+              <v-expansion-panel-text v-if="expandedEmployee === index">
+                <SchedulePreviewCalendar
+                  :year="preview.schedule.year"
+                  :month="preview.schedule.month"
+                  :days="preview.previewDays[index]!"
+                />
+              </v-expansion-panel-text>
+            </v-expansion-panel>
+          </v-expansion-panels>
+        </template>
+        <v-alert v-else type="warning" variant="tonal">未读取到员工排班（0 人）</v-alert>
+      </section>
+
+      <v-empty-state v-else icon="$success">
         <template v-slot:media>
           <v-icon color="success"></v-icon>
         </template>
@@ -71,16 +105,30 @@
         </template>
       </v-empty-state>
     </template>
+    <template v-if="preview" #footer>
+      <div class="schedule-preview-actions">
+        <ErrorAlert v-if="uploadError" :error="uploadError" />
+        <div class="d-flex justify-end flex-wrap ga-2">
+          <v-btn :disabled="uploading" @click="goBack">返回修改</v-btn>
+          <v-btn color="success" variant="flat" :loading="uploading" :disabled="uploading || !previewStaff.length"
+            @click="confirmUpload">确认上传</v-btn>
+        </div>
+      </div>
+    </template>
   </DrawerView>
 </template>
 
 <script lang="ts" setup>
 import DrawerView from './DrawerView.vue'
-import { computed, onMounted, ref } from 'vue'
-import readXlsxFile from 'read-excel-file'
-import { readSheetNames } from 'read-excel-file'
+import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
+import readXlsxFile, { readSheetNames } from 'read-excel-file'
+import ErrorAlert from './ErrorAlert.vue'
+import SchedulePreviewCalendar from './SchedulePreviewCalendar.vue'
 import StoreInfoChips from './StoreInfoChips.vue'
-import type { SirloinArrangementListDto, SirloinUploadWorkScheduleResponse } from '@/api/generated/userApi'
+import type {
+  SirloinArrangementListDto,
+  SirloinUploadWorkScheduleResponse,
+} from '@/api/generated/userApi'
 import { apiClient } from '@/api'
 import { readWorkingSchedule } from '@/utils/LorealWorkingSchedule'
 
@@ -89,22 +137,27 @@ const props = defineProps<{
 }>()
 
 const pageError = ref<unknown>()
+const uploadError = ref<unknown>()
 
 const emit = defineEmits<{
   (e: 'close', b: boolean): void
 }>()
 
-const excelFile = ref(null)
-const loading = ref(false)
+const excelFile = ref<File | null>(null)
+const fileError = ref('')
+const readingFile = ref(false)
+const preparingPreview = ref(false)
+const uploading = ref(false)
+const loading = computed(() => readingFile.value || preparingPreview.value || uploading.value)
 const uploadResponse = ref<SirloinUploadWorkScheduleResponse | undefined>()
-const sheetInfo = ref<{
-  sheetNames: string[]
-  selectedSheet?: string
-  canSelectSheet: boolean
-}>({
-  sheetNames: [],
-  canSelectSheet: false,
-})
+const preview = shallowRef<ReturnType<typeof readWorkingSchedule> & {
+  storeName: string | null
+  sheetName: string
+}>()
+const previewStaff = computed(() => preview.value?.schedule.personalSchedules ?? [])
+const expandedEmployee = ref<number>()
+const sheetNames = ref<string[]>([])
+const selectedSheet = ref<string | null>(null)
 
 const arrangingMonths = computed(() => {
   const { firstMonth, secondMonth } = generateTwoMonths()
@@ -112,8 +165,13 @@ const arrangingMonths = computed(() => {
 })
 
 const selectedMonth = ref<Date>()
+let previewRevision = 0
 
-const form = ref()
+watch([excelFile, selectedSheet, selectedMonth, () => props.arrangement.id], () => {
+  previewRevision++
+  clearPreview()
+  pageError.value = undefined
+}, { flush: 'sync' })
 
 onMounted(() => {
   // 默认选择第一个月份
@@ -123,89 +181,118 @@ onMounted(() => {
   }
 })
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function checkFileAvailable(file: any) {
+watch(excelFile, async (file, _, onCleanup) => {
+  let isCurrent = true
+  onCleanup(() => {
+    isCurrent = false
+  })
+
+  selectedSheet.value = null
+  sheetNames.value = []
+  fileError.value = ''
+  readingFile.value = !!file
   if (!file) {
-    return '请选择文件'
+    return
   }
 
-  loading.value = true
   try {
-    // 获取所有工作表信息
-    const sheetNames = await readSheetNames(file)
-
-    if (sheetNames.length === 0) {
-      return '此文件中没有找到工作表'
+    const names = await readSheetNames(file)
+    if (isCurrent) {
+      sheetNames.value = names
+      if (!names.length) {
+        fileError.value = '此文件中没有找到工作表'
+      }
     }
-
-    return true
-  } catch (error) {
-    console.error('readSheetNames error', error)
-    return '无法读取文件，请选择正确的Excel文件'
+  } catch {
+    if (isCurrent) {
+      fileError.value = '无法读取文件，请选择正确的 Excel 文件'
+    }
   } finally {
-    loading.value = false
+    if (isCurrent) {
+      readingFile.value = false
+    }
+  }
+}, { flush: 'sync' })
+
+function clearPreview() {
+  preview.value = undefined
+  uploadError.value = undefined
+}
+
+function goBack() {
+  if (uploading.value) return
+  if (preview.value) {
+    clearPreview()
+    return
+  }
+  emit('close', !!uploadResponse.value)
+}
+
+async function keepEmployeeVisible(event: MouseEvent, index: number) {
+  const title = event.currentTarget
+  await nextTick()
+  if (expandedEmployee.value === index && title instanceof HTMLElement) {
+    title.scrollIntoView({ block: 'nearest' })
   }
 }
 
-async function handleFileChanged() {
-  console.log('file changed', excelFile.value)
+async function preparePreview(validation: PromiseLike<{ valid: boolean }>) {
+  if (loading.value || preview.value || fileError.value) {
+    return
+  }
 
   const file = excelFile.value
-  if (!file) {
-    sheetInfo.value = {
-      sheetNames: [],
-      canSelectSheet: false,
+  const sheetName = selectedSheet.value
+  const date = selectedMonth.value
+  const arrangementId = props.arrangement.id!
+  const revision = previewRevision
+  pageError.value = undefined
+  preparingPreview.value = true
+  try {
+    const { valid } = await validation
+    if (!valid || !file || !sheetName || !date || revision !== previewRevision) {
+      return
     }
-    return
-  }
 
-  loading.value = true
-  // 获取所有工作表信息
-  const sheetNames = await readSheetNames(file)
+    const rows = await readXlsxFile(file, { sheet: sheetName })
+    const currentArrangement = await apiClient.userApi.getArrangementsById(arrangementId)
+    if (revision !== previewRevision) {
+      return
+    }
 
-  sheetInfo.value = {
-    sheetNames,
-    canSelectSheet: true,
+    const parsed = readWorkingSchedule(currentArrangement, date.getFullYear(), date.getMonth() + 1, rows)
+    expandedEmployee.value = parsed.schedule.personalSchedules.length ? 0 : undefined
+    preview.value = {
+      ...parsed,
+      storeName: currentArrangement.storeName ?? props.arrangement.storeName,
+      sheetName,
+    }
+  } catch (error) {
+    if (revision === previewRevision) {
+      pageError.value = error
+    }
+  } finally {
+    preparingPreview.value = false
   }
-  loading.value = false
 }
 
-async function handleSubmit() {
-  if (!form.value) {
+async function confirmUpload() {
+  const schedule = preview.value?.schedule
+  if (uploading.value || !schedule?.personalSchedules?.length) {
     return
   }
 
-  const validationResult = await form.value.validate()
-  if (!validationResult.valid) {
-    return
-  }
-
-  if (!selectedMonth.value) {
-    pageError.value = '请选择排班月份'
-    return
-  }
-
-  const year = selectedMonth.value.getFullYear()
-  const month = selectedMonth.value.getMonth() + 1
-
-  pageError.value = null
-  loading.value = true
+  uploadError.value = undefined
+  uploading.value = true
   try {
-    // 读取选中的工作表内容
-    const rows = await readXlsxFile(excelFile.value!, { sheet: sheetInfo.value.selectedSheet! })
-    console.log('读取到的行数', rows.length)
-
-    const currentArrangement = await apiClient.userApi.getArrangementsById(props.arrangement.id!)
-    const schedule = readWorkingSchedule(currentArrangement, year, month, rows)
-    console.log('解析得到的排班数据', schedule)
-
     uploadResponse.value = await apiClient.userApi.createSchedules(schedule)
-  }
-  catch (error) {
-    console.error('handleSubmit error', error)
-    pageError.value = error
+    clearPreview()
+  } catch (error) {
+    if (preview.value?.schedule === schedule) {
+      uploadError.value = error
+    }
   } finally {
-    loading.value = false
+    uploading.value = false
   }
 }
 
@@ -243,3 +330,19 @@ function createItemForSelect(date: Date): { title: string; value: Date } {
   }
 }
 </script>
+
+<style scoped>
+.schedule-preview,
+.schedule-preview-actions {
+  overflow-wrap: anywhere;
+}
+
+.schedule-preview :deep(.v-expansion-panel-text__wrapper) {
+  padding: 0 0 0.5rem;
+}
+
+.schedule-preview-actions {
+  padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  border-top: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+</style>
